@@ -7,6 +7,19 @@ export type RunResult = { code: number; output: string };
 export type Run = (command: string, args: readonly string[], cwd: string, env?: Readonly<Record<string, string>>) => Promise<RunResult>;
 export type Sleep = (ms: number) => Promise<void>;
 
+// Variables only the Discord report needs. Builds and wrangler never see them, so a product's build
+// script or one of its dependencies cannot read the report secret.
+const REPORT_ONLY_VARS = ['SHIP_NOTIFY_SECRET', 'SHIP_NOTIFY_URL'] as const;
+
+// The environment a command started by `Run` gets: the parent's, plus `extraEnv`, without the report-only variables.
+export function childEnv(
+  parentEnv: Readonly<Record<string, string | undefined>>,
+  extraEnv: Readonly<Record<string, string>> = {},
+): Record<string, string | undefined> {
+  const omitted: ReadonlySet<string> = new Set(REPORT_ONLY_VARS);
+  return Object.fromEntries(Object.entries({ ...parentEnv, ...extraEnv }).filter(([name]) => !omitted.has(name)));
+}
+
 export type ComponentStatus = 'deployed' | 'failed' | 'rolled-back' | 'skipped';
 export type ComponentResult = { name: string; status: ComponentStatus; url?: string; detail?: string };
 
