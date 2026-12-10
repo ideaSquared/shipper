@@ -1,11 +1,10 @@
-# Security updates only: open-pull-requests-limit 0 disables routine version PRs, which are managed by hand.
+# Version updates run monthly in grouped minor/patch PRs; majors come as their own PRs. Security updates are a separate repo setting and are not limited by this schedule.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
-    open-pull-requests-limit: 0
     schedule:
-      interval: weekly
+      interval: monthly
     commit-message:
       prefix: chore(deps)
     cooldown:
@@ -19,9 +18,8 @@ updates:
         update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
-    open-pull-requests-limit: 0
     schedule:
-      interval: weekly
+      interval: monthly
     commit-message:
       prefix: chore(deps)
     cooldown:
