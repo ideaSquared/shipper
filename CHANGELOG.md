@@ -16,6 +16,7 @@ and [Semantic Versioning](https://semver.org/). The release PR adds the entry an
   as a deploy under way, so the gate fails at once instead of waiting for it.
 - `ship deploy` no longer refuses while checks are only running: it starts the workflow, says the deploy is
   queued and what it waits for, and shows which checks are still running before following the jobs.
+- `social-publisher` is a product, so `ship <command> social-publisher` works from any folder.
 - Ctrl-C while `ship deploy` or `ship rollback` follows a run says the run keeps going, with its link.
 
 ## [1.0.0] - Unreleased

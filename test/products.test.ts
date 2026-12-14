@@ -34,6 +34,13 @@ describe('resolveRepo', () => {
     expect(() => assertShippable('pairflix')).not.toThrow();
   });
 
+  it('knows social-publisher', () => {
+    expect(resolveRepo({ product: 'social-publisher' })).toBe('ideaSquared/social-publisher');
+    expect(productForRepo('ideaSquared/social-publisher')).toBe('social-publisher');
+    expect(activeProducts()).toHaveProperty('social-publisher', 'ideaSquared/social-publisher');
+    expect(() => assertShippable('social-publisher')).not.toThrow();
+  });
+
   it('explains what to do when it cannot tell', () => {
     expect(() => resolveRepo({ product: 'nope' })).toThrow("Unknown product 'nope'");
     expect(() => resolveRepo({})).toThrow('Which product?');
