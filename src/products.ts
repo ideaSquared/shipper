@@ -47,6 +47,10 @@ export const PRODUCTS: Readonly<Record<string, Product>> = {
     repo: 'ideaSquared/pairflix',
     description: 'Pairflix, what should we watch tonight',
   },
+  'social-publisher': {
+    repo: 'ideaSquared/social-publisher',
+    description: 'Social Publisher, the internal tool that schedules social posts for every brand',
+  },
 };
 
 // Product name → repo for the products still shipped, e.g. for `ship status` across everything.
