@@ -225,8 +225,8 @@ and each component's result (deployed, rolled back with the reason, failed, or s
 
 It needs two things:
 
-- `discord:` in `ship.yaml`, naming the bot project (`ads`, `pairflix`, `creatrgrid`, `gaminginit`,
-  `ideasquared`);
+- `discord:` in `ship.yaml`, naming the bot project (`ads`, `pairflix`, `creatrgrid`, `ideasquared`,
+  `muck-in`, `the-black-tower`);
 - the `SHIP_NOTIFY_SECRET` org secret, which the bot holds too. The calling job passes it with
   `secrets: inherit`.
 
