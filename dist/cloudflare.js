@@ -1,5 +1,13 @@
 import { join } from 'node:path';
 import { environmentOf, healthFor } from "./manifest.js";
+// Variables only the Discord report needs. Builds and wrangler never see them, so a product's build
+// script or one of its dependencies cannot read the report secret.
+const REPORT_ONLY_VARS = ['SHIP_NOTIFY_SECRET', 'SHIP_NOTIFY_URL'];
+// The environment a command started by `Run` gets: the parent's, plus `extraEnv`, without the report-only variables.
+export function childEnv(parentEnv, extraEnv = {}) {
+    const omitted = new Set(REPORT_ONLY_VARS);
+    return Object.fromEntries(Object.entries({ ...parentEnv, ...extraEnv }).filter(([name]) => !omitted.has(name)));
+}
 // The URLs wrangler prints for the Worker it just deployed. Wrangler puts each one on a line of its own
 // under "Deployed <name> triggers"; URLs elsewhere (a var's value, a docs link) share their line with
 // other text, so only bare URL lines count.

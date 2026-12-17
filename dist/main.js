@@ -4,7 +4,7 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
-import { deployComponents, renderSummary } from "./cloudflare.js";
+import { childEnv, deployComponents, renderSummary } from "./cloudflare.js";
 import { freezeFailure, freezeFromVariable } from "./freeze.js";
 import { evaluateGate, liveFailure } from "./gate.js";
 import { createGitHubClient, GitHubApiError } from "./github.js";
@@ -36,7 +36,7 @@ const EnvSchema = z.object({
 });
 // Streams the command's output to the job log and also returns it.
 const run = (command, args, cwd, extraEnv = {}) => new Promise((resolve) => {
-    const child = spawn(command, args, { cwd, env: { ...process.env, ...extraEnv }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(command, args, { cwd, env: childEnv(process.env, extraEnv), stdio: ['ignore', 'pipe', 'pipe'] });
     const chunks = [];
     const collect = (stream) => (chunk) => {
         chunks.push(chunk.toString());

@@ -4,7 +4,7 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
-import { deployComponents, renderSummary, type ComponentResult, type Run } from './cloudflare.ts';
+import { childEnv, deployComponents, renderSummary, type ComponentResult, type Run } from './cloudflare.ts';
 import { freezeFailure, freezeFromVariable } from './freeze.ts';
 import { evaluateGate, liveFailure, type GateFacts, type GateResult } from './gate.ts';
 import { createGitHubClient, GitHubApiError, type GitHubClient, type NewDeploymentStatus } from './github.ts';
@@ -40,7 +40,7 @@ type ShipEnv = z.infer<typeof EnvSchema>;
 // Streams the command's output to the job log and also returns it.
 const run: Run = (command, args, cwd, extraEnv = {}) =>
   new Promise((resolve) => {
-    const child = spawn(command, args, { cwd, env: { ...process.env, ...extraEnv }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(command, args, { cwd, env: childEnv(process.env, extraEnv), stdio: ['ignore', 'pipe', 'pipe'] });
     const chunks: string[] = [];
     const collect = (stream: NodeJS.WritableStream) => (chunk: Buffer) => {
       chunks.push(chunk.toString());

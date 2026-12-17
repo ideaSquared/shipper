@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deployComponents, parseDeployedUrls, pollHealth, renderSummary, resolveHealthUrl, type Run } from '../src/cloudflare.ts';
+import { childEnv, deployComponents, parseDeployedUrls, pollHealth, renderSummary, resolveHealthUrl, type Run } from '../src/cloudflare.ts';
 import { parseManifest } from '../src/manifest.ts';
 
 const SHA = 'abcdef1234567890abcdef1234567890abcdef12';
@@ -53,6 +53,33 @@ environments: { production: {} }
 components:
   bot: { type: cloudflare-worker, health: /api/stats }
 `;
+
+describe('childEnv', () => {
+  it('passes the parent environment and the extra variables, minus the report secret and URL', () => {
+    const env = childEnv(
+      {
+        PATH: '/usr/bin',
+        GITHUB_TOKEN: 'gh-token',
+        CLOUDFLARE_API_TOKEN: 'cf-token',
+        CLOUDFLARE_ACCOUNT_ID: 'cf-account',
+        SHIP_NOTIFY_SECRET: 'report-secret',
+        SHIP_NOTIFY_URL: 'https://bot.example/ship',
+      },
+      { SHIP_ENVIRONMENT: 'production' },
+    );
+    expect(env).toEqual({
+      PATH: '/usr/bin',
+      GITHUB_TOKEN: 'gh-token',
+      CLOUDFLARE_API_TOKEN: 'cf-token',
+      CLOUDFLARE_ACCOUNT_ID: 'cf-account',
+      SHIP_ENVIRONMENT: 'production',
+    });
+  });
+
+  it('drops the report secret even when it comes in the extra variables', () => {
+    expect(childEnv({ PATH: '/usr/bin' }, { SHIP_NOTIFY_SECRET: 'report-secret' })).toEqual({ PATH: '/usr/bin' });
+  });
+});
 
 describe('parseDeployedUrls', () => {
   it('ignores URLs in the bindings table that wrangler prints before the deploy URL', () => {
