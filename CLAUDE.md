@@ -13,4 +13,4 @@ shipper is the deploy tooling for every ideaSquared product: the `ship` CLI and 
 - shipper's output is CLI output and GitHub Actions output for people, so it uses the terminal (`console`, workflow annotations), not `@ideasquared/log`.
 - It must still never print secrets (tokens, webhook URLs, signing secrets) or personal data beyond the GitHub login of whoever ran the deploy.
 - Any code that ever runs as a server must log through `@ideasquared/log`.
-- Load the `logging` skill before adding log or output lines.
+- Load the `logging` skill (`.claude/skills/logging/SKILL.md`) before adding log or output lines.
