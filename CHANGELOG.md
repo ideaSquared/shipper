@@ -8,6 +8,9 @@ and [Semantic Versioning](https://semver.org/). The release PR adds the entry an
 
 ### Added
 
+- `ship break-glass`: deploys the checked-out commit from your machine when GitHub Actions can't run, once a
+  server administrator approves it in Discord. It skips the gate (never a freeze) and says which rules it skipped.
+  It is recorded apart from normal deploys, and `ship status` shows it until a normal deploy replaces it.
 - Queued deploys. When the only things blocking a deploy are `checks:` still running, or a `requires`
   environment the commit is being deployed to right now, the gate in `deploy.yml` and `gate.yml` waits for
   them instead of failing. It goes on as soon as they pass, and fails as soon as a check fails or when the

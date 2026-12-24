@@ -29,6 +29,7 @@ ship production creatrgrid                 # same as deploy
 ship rollback creatrgrid production        # put back the commit that was live before, and follow it
 ship freeze creatrgrid production --reason "db incident" # block deploys, with a reason everyone sees
 ship unfreeze creatrgrid production        # lift it (no environment: lift everything)
+ship break-glass creatrgrid staging --reason "Actions is down" # deploy from here, once Discord approves
 ship doctor creatrgrid [production]        # check the deploy setup before anyone deploys
 ship logs creatrgrid staging           # stream live logs (wrangler tail) of a deployed environment
 ship logs staging --component api          # just one component
@@ -177,6 +178,39 @@ freeze keeps the others frozen.
   **calling repo's** variables, so **no permission needs granting**: `GITHUB_TOKEN` has no
   variables permission at all, and that is why the gate doesn't read it through the API. It must be
   a repository (or organization) variable: an environment-scoped one isn't visible to the gate job.
+
+## Breaking glass
+
+For when GitHub Actions can't run (an outage, or billing). `ship break-glass [product] [env] --reason "…"`
+deploys the commit you have checked out from your own machine, after someone approves it in Discord.
+
+```bash
+git switch my-fix                       # any pushed commit, on any branch
+ship break-glass staging --reason "Actions is blocked by billing"
+```
+
+1. It lists the gate's rules this deploy skips (not on the default branch, checks not passed, not on staging
+   first, older than live) and asks you to confirm. Production also asks for the product name, even with `--yes`.
+2. It makes a clean copy of the commit in a temporary folder, installs it and checks you are signed in to
+   Cloudflare. Uncommitted changes and ignored files such as `.env` are never deployed.
+3. The ideaSquared bot posts the request, with the reason and the skipped rules, to the project's
+   `-deployments` channel. A **server administrator** has 15 minutes to press **Approve** or **Deny**. That can be
+   you: it is a second confirmation, not a second person.
+4. Once approved, it deploys as the workflow does: build, D1 migrations, `wrangler deploy`, health check with
+   rollback, smoke checks. The bot then posts the result, marked as break glass.
+
+- **A freeze still blocks it.** Lift the freeze first: that needs no Actions.
+- It is recorded in its own GitHub Environment (`staging-break-glass`). So it never counts as "live on staging"
+  for a production that `requires` it, and never blocks the next normal deploy, which replaces it. `ship status`
+  shows 🧨 until then.
+- To go back, check out the older commit and break glass again. D1 migrations are not undone.
+- It is a safeguard against mistakes, not a lock: anyone with Cloudflare access can run `wrangler deploy` directly.
+- `external` components can't be deployed this way.
+
+**Setup**, once: the bot needs its half (see "Break glass" in the
+[bot's README](https://github.com/ideaSquared/ideasquared-bot#break-glass-approvals)). On your machine, set
+`SHIP_BREAK_GLASS_SECRET` to the same value as on the bot, and sign in with `wrangler login` (or
+`CLOUDFLARE_API_TOKEN`). Windows also needs Git for Windows' `bash` first on the PATH.
 
 ## Rolling back
 

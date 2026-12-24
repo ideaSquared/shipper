@@ -1,14 +1,14 @@
 // Entry point the reusable workflow runs: `node src/main.ts <gate|deploy> <environment>`.
-import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
-import { childEnv, deployComponents, renderSummary } from "./cloudflare.js";
+import { deployComponents, renderSummary } from "./cloudflare.js";
 import { freezeFailure, freezeFromVariable } from "./freeze.js";
 import { evaluateGate, liveFailure } from "./gate.js";
 import { createGitHubClient, GitHubApiError } from "./github.js";
 import { environmentOf, parseManifest } from "./manifest.js";
+import { run } from "./run.js";
 import { runSmoke, smokeAfterDeploy, smokeComponent } from "./smoke.js";
 import { formatDuration, waitForGate, waitingFor } from "./queue.js";
 import { buildReport, outcomeOf, sendReport, shipActor } from "./notify.js";
@@ -33,19 +33,6 @@ const EnvSchema = z.object({
     SHIP_FREEZE: z.string().optional(),
     SHIP_NOTIFY_URL: z.string().optional(),
     SHIP_NOTIFY_SECRET: z.string().optional(),
-});
-// Streams the command's output to the job log and also returns it.
-const run = (command, args, cwd, extraEnv = {}) => new Promise((resolve) => {
-    const child = spawn(command, args, { cwd, env: childEnv(process.env, extraEnv), stdio: ['ignore', 'pipe', 'pipe'] });
-    const chunks = [];
-    const collect = (stream) => (chunk) => {
-        chunks.push(chunk.toString());
-        stream.write(chunk);
-    };
-    child.stdout.on('data', collect(process.stdout));
-    child.stderr.on('data', collect(process.stderr));
-    child.on('error', (error) => resolve({ code: 1, output: error.message }));
-    child.on('close', (code) => resolve({ code: code ?? 1, output: chunks.join('') }));
 });
 // GitHub workflow commands end at a newline, so encode them.
 const sentence = (text) => (text.endsWith('.') ? text : `${text}.`);
