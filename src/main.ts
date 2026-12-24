@@ -1,14 +1,14 @@
 // Entry point the reusable workflow runs: `node src/main.ts <gate|deploy> <environment>`.
-import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
-import { childEnv, deployComponents, renderSummary, type ComponentResult, type Run } from './cloudflare.ts';
+import { deployComponents, renderSummary, type ComponentResult } from './cloudflare.ts';
 import { freezeFailure, freezeFromVariable } from './freeze.ts';
 import { evaluateGate, liveFailure, type GateFacts, type GateResult } from './gate.ts';
 import { createGitHubClient, GitHubApiError, type GitHubClient, type NewDeploymentStatus } from './github.ts';
 import { environmentOf, parseManifest, type Manifest } from './manifest.ts';
+import { run } from './run.ts';
 import { runSmoke, smokeAfterDeploy, smokeComponent } from './smoke.ts';
 import { formatDuration, waitForGate, waitingFor } from './queue.ts';
 import { buildReport, outcomeOf, sendReport, shipActor, type Comparison, type ReportInput } from './notify.ts';
@@ -36,21 +36,6 @@ const EnvSchema = z.object({
   SHIP_NOTIFY_SECRET: z.string().optional(),
 });
 type ShipEnv = z.infer<typeof EnvSchema>;
-
-// Streams the command's output to the job log and also returns it.
-const run: Run = (command, args, cwd, extraEnv = {}) =>
-  new Promise((resolve) => {
-    const child = spawn(command, args, { cwd, env: childEnv(process.env, extraEnv), stdio: ['ignore', 'pipe', 'pipe'] });
-    const chunks: string[] = [];
-    const collect = (stream: NodeJS.WritableStream) => (chunk: Buffer) => {
-      chunks.push(chunk.toString());
-      stream.write(chunk);
-    };
-    child.stdout.on('data', collect(process.stdout));
-    child.stderr.on('data', collect(process.stderr));
-    child.on('error', (error) => resolve({ code: 1, output: error.message }));
-    child.on('close', (code) => resolve({ code: code ?? 1, output: chunks.join('') }));
-  });
 
 // GitHub workflow commands end at a newline, so encode them.
 const sentence = (text: string): string => (text.endsWith('.') ? text : `${text}.`);

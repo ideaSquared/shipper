@@ -1,4 +1,5 @@
 // What `ship status | diff | log | deploy` do. The CLI wires in GitHub, the terminal and the clock.
+import { liveBreakGlass } from './break-glass.ts';
 import { describeFreeze, freezeFailure, readFreeze, type Freeze } from './freeze.ts';
 import { checkProblems, checkState, evaluateGate, type CheckRun } from './gate.ts';
 import { GitHubApiError, isAccessError, type DeploymentSummary, type GitHubClient, type JobSummary } from './github.ts';
@@ -52,7 +53,7 @@ const PRODUCTION = 'production';
 
 // The usual yes/no (skipped by --yes), then for production a red warning and the product name
 // typed back, which --yes never skips.
-async function approve(ctx: Context, env: string, question: string, options: Pick<DeployOptions, 'yes' | 'confirm' | 'ask'>): Promise<boolean> {
+export async function approve(ctx: Context, env: string, question: string, options: Pick<DeployOptions, 'yes' | 'confirm' | 'ask'>): Promise<boolean> {
   const s = ctx.style;
   if (env === PRODUCTION) {
     ctx.print('');
@@ -173,11 +174,17 @@ export async function status(ctx: Context): Promise<number> {
               `   ⚠️  ${s.warn(`${short(latest.sha)} is live but its smoke checks failed. If the release is at fault, run ship rollback ${manifest.product} ${env}.`)}`,
             ]
           : [];
-      if (!latest) return { env, lines: [`⚪ ${name} ${s.dim('never deployed')}`], upToDate: false };
+      const emergency = await liveBreakGlass(client, env, latest?.createdAt);
+      const brokenGlass = emergency
+        ? [
+            `   🧨 ${s.warn(`running ${short(emergency.sha)} by break glass since ${formatTime(emergency.createdAt, ctx.timeZone)} (${emergency.creator}). The next normal deploy replaces it.`)}`,
+          ]
+        : [];
+      if (!latest) return { env, lines: [`⚪ ${name} ${s.dim('never deployed')}`, ...brokenGlass], upToDate: false };
       const upToDate = latest.sha === head;
       const behind = upToDate ? s.ok('up to date') : s.warn(`${(await client.compare(latest.sha, head)).totalCommits} commits behind`);
       const line = `${upToDate ? '🟢' : '🟡'} ${name} ${s.sha(short(latest.sha))}  ${s.dim(formatTime(latest.createdAt, ctx.timeZone))}  ${latest.creator}  ${behind}`;
-      return { env, lines: [line, ...smokeFailed], upToDate };
+      return { env, lines: [line, ...smokeFailed, ...brokenGlass], upToDate };
     }),
   );
   rows.forEach((row) => row.lines.forEach((line) => ctx.print(line)));
@@ -217,7 +224,7 @@ export async function statusAll(
   return 0;
 }
 
-function printCommits(ctx: Context, commits: { sha: string; message: string; author: string }[], total: number, max: number) {
+export function printCommits(ctx: Context, commits: { sha: string; message: string; author: string }[], total: number, max: number) {
   const newest = [...commits].reverse().slice(0, max);
   const s = ctx.style;
   newest.forEach((c) => ctx.print(`   ${s.sha(short(c.sha))} ${c.message} ${s.dim(`· ${c.author}`)}`));
@@ -225,7 +232,7 @@ function printCommits(ctx: Context, commits: { sha: string; message: string; aut
 }
 
 // The migrations a deploy adds, when ship.yaml says where they live; nothing when there are none.
-function printMigrations(ctx: Context, comparison: Comparison) {
+export function printMigrations(ctx: Context, comparison: Comparison) {
   const directories = ctx.manifest.migrations;
   if (!directories) return;
   const s = ctx.style;

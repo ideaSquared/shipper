@@ -28,7 +28,11 @@ export type ShipReport = {
   commits: CommitSummary[];
   components: ComponentResult[];
   failures: string[];
+  // Set when `ship break-glass` deployed it, outside GitHub Actions.
+  breakGlass?: BreakGlassNote;
 };
+
+export type BreakGlassNote = { reason: string; approvedBy: string };
 
 const MAX_COMMITS = 10;
 
@@ -52,6 +56,7 @@ export type ReportInput = {
   comparison?: Comparison;
   components?: ComponentResult[];
   failures?: string[];
+  breakGlass?: BreakGlassNote;
 };
 
 export function buildReport(input: ReportInput): ShipReport {
@@ -73,6 +78,7 @@ export function buildReport(input: ReportInput): ShipReport {
     commits: [...(input.comparison?.commits ?? [])].reverse().slice(0, MAX_COMMITS),
     components: input.components ?? [],
     failures: input.failures ?? [],
+    ...(input.breakGlass ? { breakGlass: input.breakGlass } : {}),
   };
 }
 

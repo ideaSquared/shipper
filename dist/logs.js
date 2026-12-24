@@ -6,11 +6,11 @@ import { join } from 'node:path';
 import { environmentOf } from "./manifest.js";
 import { repoFromRemote } from "./products.js";
 // Tailing needs the component's wrangler config, so the folder has to be a checkout of the product's repo.
-export function assertCheckout(repo, remote) {
+export function assertCheckout(repo, remote, why = "ship logs needs the component's wrangler config") {
     const actual = remote ? repoFromRemote(remote) : undefined;
     if (actual?.toLowerCase() === repo.toLowerCase())
         return;
-    throw new Error(`ship logs needs the component's wrangler config: run this inside a checkout of ${repo}.`);
+    throw new Error(`${why}: run this inside a checkout of ${repo}.`);
 }
 // One `wrangler tail` per cloudflare-worker component (or just `only`); external components can't be tailed.
 export function planLogs(manifest, environment, repoRoot, only) {

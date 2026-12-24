@@ -26,6 +26,7 @@ export function buildReport(input) {
         commits: [...(input.comparison?.commits ?? [])].reverse().slice(0, MAX_COMMITS),
         components: input.components ?? [],
         failures: input.failures ?? [],
+        ...(input.breakGlass ? { breakGlass: input.breakGlass } : {}),
     };
 }
 export function signBody(secret, body) {

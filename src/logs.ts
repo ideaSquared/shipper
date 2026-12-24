@@ -14,10 +14,10 @@ export type TailProcess = { done: Promise<number>; stop: () => void };
 export type SpawnTail = (plan: TailPlan, onLine: (line: string) => void) => TailProcess;
 
 // Tailing needs the component's wrangler config, so the folder has to be a checkout of the product's repo.
-export function assertCheckout(repo: string, remote: string | undefined): void {
+export function assertCheckout(repo: string, remote: string | undefined, why = "ship logs needs the component's wrangler config"): void {
   const actual = remote ? repoFromRemote(remote) : undefined;
   if (actual?.toLowerCase() === repo.toLowerCase()) return;
-  throw new Error(`ship logs needs the component's wrangler config: run this inside a checkout of ${repo}.`);
+  throw new Error(`${why}: run this inside a checkout of ${repo}.`);
 }
 
 // One `wrangler tail` per cloudflare-worker component (or just `only`); external components can't be tailed.

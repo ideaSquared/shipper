@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 // ship: deploy any ideaSquared product from any folder. See the README for the commands.
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
+import { BOT_URL, BREAK_GLASS_SECRET, breakGlass, createApprovalBot, type Checkout } from './break-glass.ts';
 import { deploy, diff, loadContext, log, pickEnvironment, rollback, status, statusAll } from './commands.ts';
 import { freeze, unfreeze } from './freeze.ts';
 import { doctor } from './doctor.ts';
@@ -24,6 +27,7 @@ import {
   repoFromRemote,
   resolveRepo,
 } from './products.ts';
+import { run as runCommand } from './run.ts';
 import { terminalStyle } from './style.ts';
 
 const HELP = `🚢 ship: deploy ideaSquared products
@@ -35,6 +39,8 @@ const HELP = `🚢 ship: deploy ideaSquared products
   ship <env> [product]               same as deploy
   ship logs [product] [env]          stream live logs of a deployed environment (inside the checkout; --component <name>)
   ship rollback [product] [env]      put back the commit that was live before (--to <sha> for another)
+  ship break-glass [product] [env]   GitHub Actions is down: deploy this checkout's commit from here, once someone
+                                     approves it in Discord (--reason "…"; skips the gate, not a freeze)
   ship freeze [product] [env]        block deploys (no env: all) with --reason "…"; rollbacks still work
   ship unfreeze [product] [env]      lift it (no env: everything)
   ship doctor [product] [env]        check the deploy setup before deploying (exit 1 if something fails)
@@ -46,7 +52,7 @@ Options:
                       for the product name)
   --no-wait           start the deploy and exit (Ctrl-C while following does the same)
   --redeploy          deploy even if that commit is already live
-  --reason "…"        freeze: why, shown to everyone who tries to deploy
+  --reason "…"        freeze, break-glass: why, shown to everyone
   --to <sha>          rollback: the earlier live commit to put back (7+ characters)
 
 Products (inside a repo's folder the product is optional):
@@ -80,6 +86,20 @@ function shipVersion(): string {
   return version;
 }
 
+// A temporary git worktree of the commit, outside the checkout.
+async function cleanCheckout(sha: string): Promise<Checkout> {
+  const parent = mkdtempSync(join(tmpdir(), 'ship-'));
+  const path = join(parent, 'app');
+  execFileSync('git', ['worktree', 'add', '--detach', path, sha], { stdio: ['ignore', 'ignore', 'inherit'] });
+  return {
+    path,
+    remove: async () => {
+      quiet('git', ['worktree', 'remove', '--force', path]);
+      rmSync(parent, { recursive: true, force: true });
+    },
+  };
+}
+
 async function main(): Promise<number> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -106,7 +126,7 @@ async function main(): Promise<number> {
     return values.help || first === 'help' ? 0 : 2;
   }
 
-  const known = ['status', 'diff', 'log', 'logs', 'deploy', 'rollback', 'doctor', 'freeze', 'unfreeze'];
+  const known = ['status', 'diff', 'log', 'logs', 'deploy', 'rollback', 'doctor', 'freeze', 'unfreeze', 'break-glass'];
   const command = known.includes(first) ? first : 'deploy';
   const args = known.includes(first) ? rest : positionals;
   const { product, environment } = parseTarget(args);
@@ -127,7 +147,7 @@ async function main(): Promise<number> {
   const repo = resolveRepo(choice);
   // Checked against the resolved repo, so `ship production` inside a retired product's folder is
   // refused too. Only an explicit `--repo` bypasses it.
-  if ((command === 'deploy' || command === 'rollback') && !values.repo) assertShippable(productForRepo(repo));
+  if (['deploy', 'rollback', 'break-glass'].includes(command) && !values.repo) assertShippable(productForRepo(repo));
   if (command === 'logs') {
     // Local checkout only: the component's wrangler config is read from disk, not from GitHub.
     assertCheckout(repo, choice.remote);
@@ -160,6 +180,25 @@ async function main(): Promise<number> {
   const frozenEnvironment = environment === 'all' ? undefined : environment;
   if (command === 'freeze') return freeze(ctx, frozenEnvironment, { ...run, reason: values.reason });
   if (command === 'unfreeze') return unfreeze(ctx, frozenEnvironment, run);
+  if (command === 'break-glass') {
+    // The commit in this folder is what ships, so its own ship.yaml says how.
+    assertCheckout(repo, choice.remote, 'ship break-glass deploys the commit you have checked out');
+    const secret = process.env[BREAK_GLASS_SECRET];
+    if (!secret) throw new Error(`${BREAK_GLASS_SECRET} is not set, so the bot can't be asked for approval. See "Breaking glass" in the shipper README.`);
+    const head = quiet('git', ['rev-parse', 'HEAD']);
+    const manifest = quiet('git', ['show', 'HEAD:ship.yaml']);
+    if (!head || !manifest) throw new Error('This checkout has no commit with a ship.yaml.');
+    return breakGlass({ ...ctx, head, manifest: parseManifest(manifest) }, environment, {
+      ...run,
+      reason: values.reason,
+      branch: quiet('git', ['branch', '--show-current']) ?? 'no branch',
+      uncommitted: quiet('git', ['status', '--porcelain']) !== undefined,
+      bot: createApprovalBot(BOT_URL, secret),
+      checkout: cleanCheckout,
+      run: (cmd, cmdArgs, cwd, env) => runCommand(cmd, cmdArgs, cwd, { CI: 'true', HUSKY: '0', ...env }),
+      fetch,
+    });
+  }
   if (command === 'rollback') return rollback(ctx, environment, { ...run, to: values.to });
   return deploy(ctx, environment, { ...run, redeploy: values.redeploy });
 }

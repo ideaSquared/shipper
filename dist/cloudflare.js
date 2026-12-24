@@ -1,8 +1,8 @@
 import { join } from 'node:path';
 import { environmentOf, healthFor } from "./manifest.js";
-// Variables only the Discord report needs. Builds and wrangler never see them, so a product's build
+// Variables only talking to the Discord bot needs. Builds and wrangler never see them, so a product's build
 // script or one of its dependencies cannot read the report secret.
-const REPORT_ONLY_VARS = ['SHIP_NOTIFY_SECRET', 'SHIP_NOTIFY_URL'];
+const REPORT_ONLY_VARS = ['SHIP_NOTIFY_SECRET', 'SHIP_NOTIFY_URL', 'SHIP_BREAK_GLASS_SECRET'];
 // The environment a command started by `Run` gets: the parent's, plus `extraEnv`, without the report-only variables.
 export function childEnv(parentEnv, extraEnv = {}) {
     const omitted = new Set(REPORT_ONLY_VARS);
