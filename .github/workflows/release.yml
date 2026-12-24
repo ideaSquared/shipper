@@ -19,6 +19,11 @@ on:
 permissions:
   contents: read
 
+# A release or a tag move is never cut off, and two never run at once.
+concurrency:
+  group: release-v1
+  cancel-in-progress: false
+
 jobs:
   # Runs before the approval, so a reviewer is only ever asked to approve a commit that is on main, has
   # green CI and is not marked breaking.
@@ -98,9 +103,6 @@ jobs:
     environment: release
     permissions:
       contents: write
-    concurrency:
-      group: release-v1
-      cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
