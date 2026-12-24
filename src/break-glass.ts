@@ -1,5 +1,7 @@
 // `ship break-glass`: deploy from this machine when GitHub Actions can't. It skips the gate, so someone has
 // to approve it in Discord first (the ideaSquared bot posts the buttons), and everyone sees what it skipped.
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { z } from 'zod';
 import { deployComponents, type Run } from './cloudflare.ts';
 import { approve, pickEnvironment, printCommits, printMigrations, type Context, type DeployOptions } from './commands.ts';
@@ -81,6 +83,8 @@ export type BreakGlassOptions = Pick<DeployOptions, 'yes' | 'confirm' | 'ask' | 
   bot: ApprovalBot;
   checkout: (sha: string) => Promise<Checkout>;
   run: Run;
+  // CLOUDFLARE_ACCOUNT_ID, when it is set.
+  accountId: string | undefined;
   fetch: typeof fetch;
   pollMs?: number;
   // How long to wait for an answer. The bot expires a request after 15 minutes; this is the backstop.
@@ -123,6 +127,11 @@ async function waitForAnswer(ctx: Context, id: string, options: BreakGlassOption
   return look();
 }
 
+const namesAccount = (folder: string) =>
+  ['wrangler.jsonc', 'wrangler.json', 'wrangler.toml']
+    .map((file) => join(folder, file))
+    .some((file) => existsSync(file) && /account_id/.test(readFileSync(file, 'utf8')));
+
 // Gets the clean copy ready to deploy. Done before asking Discord, so an approval is never spent on a machine
 // that can't deploy.
 async function readyToDeploy(ctx: Context, path: string, options: BreakGlassOptions): Promise<boolean> {
@@ -135,8 +144,16 @@ async function readyToDeploy(ctx: Context, path: string, options: BreakGlassOpti
   const [worker] = Object.values(ctx.manifest.components);
   const cwd = worker?.type === 'cloudflare-worker' ? `${path}/${worker.path}` : path;
   const login = await options.run('pnpm', ['exec', 'wrangler', 'whoami'], cwd);
-  if (login.code === 0 && !/not authenticated/i.test(login.output)) return true;
-  ctx.print(`🔑 ${s.bad('Not signed in to Cloudflare. Run `pnpm exec wrangler login`, or set CLOUDFLARE_API_TOKEN, then try again.')}`);
+  if (login.code !== 0 || /not authenticated/i.test(login.output)) {
+    ctx.print(`🔑 ${s.bad('Not signed in to Cloudflare. Run `pnpm exec wrangler login`, or set CLOUDFLARE_API_TOKEN, then try again.')}`);
+    return false;
+  }
+  // With several accounts wrangler asks which one, and here it can't.
+  const accounts = new Set(login.output.match(/\b[0-9a-f]{32}\b/g) ?? []);
+  if (accounts.size <= 1 || options.accountId || namesAccount(cwd)) return true;
+  ctx.print(
+    `🔑 ${s.bad(`Your Cloudflare login has ${accounts.size} accounts. Set CLOUDFLARE_ACCOUNT_ID to the one ${ctx.manifest.product} is in, then try again.`)}`,
+  );
   return false;
 }
 

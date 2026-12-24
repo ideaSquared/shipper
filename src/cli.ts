@@ -194,6 +194,7 @@ async function main(): Promise<number> {
       branch: quiet('git', ['branch', '--show-current']) ?? 'no branch',
       uncommitted: quiet('git', ['status', '--porcelain']) !== undefined,
       bot: createApprovalBot(BOT_URL, secret),
+      accountId: process.env.CLOUDFLARE_ACCOUNT_ID,
       checkout: cleanCheckout,
       run: (cmd, cmdArgs, cwd, env) => runCommand(cmd, cmdArgs, cwd, { CI: 'true', HUSKY: '0', ...env }),
       fetch,

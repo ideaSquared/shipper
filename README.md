@@ -210,7 +210,7 @@ ship break-glass staging --reason "Actions is blocked by billing"
 **Setup**, once: the bot needs its half (see "Break glass" in the
 [bot's README](https://github.com/ideaSquared/ideasquared-bot#break-glass-approvals)). On your machine, set
 `SHIP_BREAK_GLASS_SECRET` to the same value as on the bot, and sign in with `wrangler login` (or
-`CLOUDFLARE_API_TOKEN`). Windows also needs Git for Windows' `bash` first on the PATH.
+`CLOUDFLARE_API_TOKEN`). If your login has several Cloudflare accounts, also set `CLOUDFLARE_ACCOUNT_ID`. Windows also needs Git for Windows' `bash` first on the PATH.
 
 ## Rolling back
 
