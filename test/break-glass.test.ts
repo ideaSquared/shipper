@@ -96,6 +96,7 @@ function setup({
         return { ok: true, detail: '' };
       },
     },
+    accountId: undefined,
     checkout: async () => ({ path: '/tmp/copy', remove: async () => void removed.push('/tmp/copy') }),
     run: async (command, args, cwd) => {
       const line = [command, ...args].join(' ');
@@ -207,6 +208,16 @@ describe('ship break-glass', () => {
     expect(await breakGlass(login.ctx, 'staging', login.options)).toBe(1);
     expect(login.text()).toContain('Not signed in to Cloudflare');
     expect([...install.requests, ...login.requests]).toEqual([]);
+  });
+
+  it('asks which Cloudflare account to use before asking Discord, when the login has several', async () => {
+    const whoami = `│ one │ ${'a'.repeat(32)} │\n│ two │ ${'b'.repeat(32)} │`;
+    const unclear = setup({ whoami });
+    expect(await breakGlass(unclear.ctx, 'staging', unclear.options)).toBe(1);
+    expect(unclear.text()).toContain('Set CLOUDFLARE_ACCOUNT_ID');
+    expect(unclear.requests).toEqual([]);
+    const chosen = setup({ whoami, options: { accountId: 'a'.repeat(32) } });
+    expect(await breakGlass(chosen.ctx, 'staging', chosen.options)).toBe(0);
   });
 
   it('rolls back and reports it when the health check fails', async () => {
