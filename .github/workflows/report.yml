@@ -16,6 +16,10 @@ on:
         description: The deploy job's result (needs.<job>.result) — success, failure or cancelled.
         type: string
         required: true
+      components:
+        description: JSON array of { name, status, url?, detail? } describing what the caller's deploy did per component; status is deployed, failed, rolled-back or skipped. Empty, [] or unusable reports the deploy job as one component.
+        type: string
+        default: ''
       shipper-ref:
         description: Ref of ideaSquared/shipper whose scripts run. Keep it the same as the ref in your uses line. A caller pinned to a commit SHA must pass that same SHA here; the v1 default is for callers still on @v1.
         type: string
@@ -61,6 +65,7 @@ jobs:
         env:
           SHIP_ENVIRONMENT: ${{ inputs.environment }}
           SHIP_OUTCOME: ${{ inputs.outcome }}
+          SHIP_COMPONENTS: ${{ inputs.components }}
           SHIP_SHA: ${{ github.sha }}
           SHIP_REPO_ROOT: ${{ github.workspace }}/app
           GITHUB_TOKEN: ${{ github.token }}

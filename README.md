@@ -477,7 +477,11 @@ jobs:
     needs: [gate, deploy]
     if: always() && needs.gate.result == 'success'
     uses: ideaSquared/shipper/.github/workflows/report.yml@<full-commit-sha> # v1.x
-    with: { environment: staging, shipper-ref: <full-commit-sha>, outcome: '${{ needs.deploy.result }}' }
+    with:
+      environment: staging
+      shipper-ref: <full-commit-sha>
+      outcome: ${{ needs.deploy.result }}
+      components: ${{ needs.deploy.outputs.components }} # optional: what was deployed, one entry each
     secrets: inherit
 ```
 
@@ -486,6 +490,12 @@ jobs:
   records the Deployment for the run's commit, which is what `ship status`, the gate and the
   board read.
 - The report posts the usual Discord message with the commit range since the last live commit.
+- `components` is a JSON array such as `[{"name":"api","status":"deployed","detail":"healthy"}]`: `status` is
+  `deployed`, `failed`, `rolled-back` or `skipped`; `url` (http or https) and `detail` are optional; at most 50 entries.
+  The message and the job summary list them in place of a single `deploy` line. When it is empty, `[]` or
+  invalid (the job log warns why), that single line is used. The line is also added when the deploy job failed
+  and no entry is `failed` or `rolled-back`. Whether the deploy shipped still comes from `outcome`
+  and the smoke checks, not from this list.
 - If `ship.yaml` has `smoke:` checks for the environment and the deploy job succeeded, the report job
   runs them first. A failure is reported as a failed deploy and fails the report job (the only
   thing that does), but cannot undo the repo's own deploy or its GitHub Deployment status.

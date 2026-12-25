@@ -4,6 +4,14 @@ All notable changes are listed here, following [Keep a Changelog](https://keepac
 and [Semantic Versioning](https://semver.org/). Every PR adds an entry and bumps `version` in
 `package.json`; merging it tags `vX.Y.Z` and publishes the GitHub Release. `v1` is moved by hand.
 
+## [1.3.0] - 2026-12-25
+
+### Added
+
+- `report.yml` takes a `components` input: a JSON array of `{ name, status, url?, detail? }` saying what the
+  repo's own deploy did per component. The Discord message and the job summary list those instead of one
+  `deploy` line (kept when the job failed and no entry says why). Without it, or when it can't be used (the job log warns why), the report is the same as before.
+
 ## [1.2.1] - 2026-12-25
 
 ### Changed
