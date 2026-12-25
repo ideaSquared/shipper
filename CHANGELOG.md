@@ -1,10 +1,10 @@
 # Changelog
 
 All notable changes are listed here, following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
-and [Semantic Versioning](https://semver.org/). The release PR adds the entry and bumps `version` in
-`package.json`; the Release workflow then tags `vX.Y.Z`, publishes the GitHub Release and moves `v1`.
+and [Semantic Versioning](https://semver.org/). Every PR adds an entry and bumps `version` in
+`package.json`; merging it tags `vX.Y.Z` and publishes the GitHub Release. `v1` is moved by hand.
 
-## [1.1.0] - Unreleased
+## [1.1.0] - 2026-12-25
 
 ### Added
 
@@ -20,9 +20,10 @@ and [Semantic Versioning](https://semver.org/). The release PR adds the entry an
 - `ship deploy` no longer refuses while checks are only running: it starts the workflow, says the deploy is
   queued and what it waits for, and shows which checks are still running before following the jobs.
 - `social-publisher` is a product, so `ship <command> social-publisher` works from any folder.
+- Merging a new version releases it once CI passes. Moving `v1` is a separate workflow, Move v1, run by hand.
 - Ctrl-C while `ship deploy` or `ship rollback` follows a run says the run keeps going, with its link.
 
-## [1.0.0] - Unreleased
+## [1.0.0] - 2026-11-22
 
 First tagged release of the `ship` command and the reusable workflows (`deploy.yml`, `gate.yml`,
 `report.yml`) that the `v1` tag has pointed at so far.

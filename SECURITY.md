@@ -13,7 +13,7 @@ Include what you found, how to reproduce it, and which commit or `v1` tag it aff
 - We acknowledge a report within 3 working days.
 - We tell you whether we accept it as a vulnerability, and keep you updated until it is fixed.
 - We fix accepted issues on `main` and, where the reusable workflows are affected, move the `v1` tag
-  only through the approved release run. Credit is given in the advisory unless you prefer otherwise.
+  only through the manual Move v1 run. Credit is given in the advisory unless you prefer otherwise.
 
 ## Scope
 
