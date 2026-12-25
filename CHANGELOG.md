@@ -4,6 +4,12 @@ All notable changes are listed here, following [Keep a Changelog](https://keepac
 and [Semantic Versioning](https://semver.org/). Every PR adds an entry and bumps `version` in
 `package.json`; merging it tags `vX.Y.Z` and publishes the GitHub Release. `v1` is moved by hand.
 
+## [1.2.1] - 2026-12-25
+
+### Changed
+
+- CI fails a pull request that does not raise the version.
+
 ## [1.2.0] - 2026-12-25
 
 ### Added

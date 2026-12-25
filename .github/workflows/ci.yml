@@ -25,6 +25,21 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      # Merging a version that is already on main publishes nothing, so every PR has to raise it. Dependabot cannot: its
+      # changes ship with the next bump.
+      - name: The version is higher than on main
+        if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+        run: |
+          git fetch --quiet --depth=1 origin "$GITHUB_BASE_REF"
+          raised() {
+            old="$(git show "FETCH_HEAD:$1" | jq -r .version)"
+            new="$(jq -r .version "$1")"
+            if [ "$old" = "$new" ] || [ "$(printf '%s\n' "$old" "$new" | sort -V | tail -n 1)" != "$new" ]; then
+              echo "::error file=$1::$1 has version $new and $GITHUB_BASE_REF has $old. Raise it by Semantic Versioning."
+              return 1
+            fi
+          }
+          raised package.json
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: pnpm lint
