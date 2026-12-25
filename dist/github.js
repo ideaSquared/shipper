@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { describeVersion, newestVersions } from "./version.js";
 // A GitHub API call that did not succeed, with its HTTP status so callers can explain 403s and 404s.
 export class GitHubApiError extends Error {
     status;
@@ -49,6 +50,7 @@ const RunStatusSchema = z.object({ status: z.string() });
 // Deployment states that mean a deploy has started and not finished. No status at all is `pending` too.
 const UNFINISHED = new Set(['pending', 'queued', 'waiting', 'in_progress']);
 const RepoSchema = z.object({ default_branch: z.string() });
+const ReleasesSchema = z.array(z.object({ tag_name: z.string(), draft: z.boolean().default(false) }));
 const CommitSchema = z.object({ sha: z.string() });
 const ContentSchema = z.object({ content: z.string(), encoding: z.string() });
 const DeploymentListSchema = z.array(z.object({ id: z.number(), sha: z.string(), created_at: z.string(), creator: z.object({ login: z.string() }).nullable() }));
@@ -186,6 +188,18 @@ export function createGitHubClient(repository, token, fetchImpl = fetch) {
                     url: commit.html_url,
                 })),
             };
+        },
+        async version(sha) {
+            const releases = await get('/releases?per_page=20', ReleasesSchema);
+            const tags = newestVersions(releases.filter((release) => !release.draft).map((release) => release.tag_name));
+            // One at a time: the first is nearly always the answer, and only a rollback looks further back.
+            return tags.reduce(async (earlier, tag) => {
+                const found = await earlier;
+                if (found)
+                    return found;
+                const { status, total_commits } = await get(`/compare/${encodeURIComponent(tag)}...${sha}?per_page=1`, CompareSchema);
+                return status === 'identical' || status === 'ahead' ? describeVersion(tag, total_commits) : undefined;
+            }, Promise.resolve(undefined));
         },
         async defaultBranch() {
             return (await get('', RepoSchema)).default_branch;

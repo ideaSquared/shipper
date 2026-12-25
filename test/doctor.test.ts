@@ -36,6 +36,7 @@ function client(overrides: Partial<GitHubClient> = {}, files: Record<string, str
     lastLiveDeployment: unused,
     compare: unused,
     relation: unused,
+    version: unused,
     deployments: unused,
     dispatchWorkflow: unused,
     findDispatchedRun: unused,

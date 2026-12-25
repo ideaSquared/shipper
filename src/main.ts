@@ -32,6 +32,8 @@ const EnvSchema = z.object({
   GITHUB_TOKEN: z.string().min(1),
   // `vars.SHIP_FREEZE` of the calling repo, set by `ship freeze`. Empty or missing when not frozen.
   SHIP_FREEZE: z.string().optional(),
+  // The workflow's `version` input: the version this deploy is about to be released as. Empty: worked out from releases.
+  SHIP_VERSION: z.string().optional(),
   SHIP_NOTIFY_URL: z.string().optional(),
   SHIP_NOTIFY_SECRET: z.string().optional(),
 });
@@ -49,11 +51,21 @@ const actorOf = (env: ShipEnv): string => shipActor(env.GITHUB_EVENT_NAME, env.G
 
 const runUrlOf = (env: ShipEnv) => `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}`;
 
+// The version to name in the message. Not knowing it only leaves it out.
+async function productVersion(env: ShipEnv, github: GitHubClient): Promise<string | undefined> {
+  if (env.SHIP_VERSION) return env.SHIP_VERSION;
+  return github.version(env.SHIP_SHA).catch((error: unknown) => {
+    annotate('Ship', `Could not read the version of ${env.SHIP_SHA.slice(0, 7)}: ${String(error)}`, 'warning');
+    return undefined;
+  });
+}
+
 // Sends the deploy message to Discord through the ideaSquared bot. Only ever warns.
 async function notify(
   env: ShipEnv,
+  github: GitHubClient,
   manifest: Manifest,
-  input: Omit<ReportInput, 'project' | 'product' | 'repository' | 'actor' | 'at' | 'sha' | 'runUrl'>,
+  input: Omit<ReportInput, 'project' | 'product' | 'repository' | 'actor' | 'at' | 'sha' | 'runUrl' | 'productVersion'>,
 ): Promise<void> {
   if (!manifest.discord) {
     annotate('Ship', 'No Discord message: ship.yaml has no discord project.', 'notice');
@@ -71,6 +83,7 @@ async function notify(
     actor: actorOf(env),
     at: new Date(),
     sha: env.SHIP_SHA,
+    productVersion: await productVersion(env, github),
     runUrl: runUrlOf(env),
   });
   const sent = await sendReport(env.SHIP_NOTIFY_URL, env.SHIP_NOTIFY_SECRET, report);
@@ -210,7 +223,7 @@ async function gate(environment: string): Promise<number> {
   }
   outcome.failures.forEach((failure) => annotate('Ship gate', failure));
   summarise(env.GITHUB_STEP_SUMMARY, [`### Ship blocked for ${environment}`, '', ...outcome.failures.map((f) => `- ${f}`), ''].join('\n'));
-  await notify(env, manifest, { environment, outcome: 'blocked', failures: outcome.failures });
+  await notify(env, github, manifest, { environment, outcome: 'blocked', failures: outcome.failures });
   return 1;
 }
 
@@ -222,7 +235,7 @@ async function deploy(environment: string): Promise<number> {
   if (missing.length > 0) {
     const message = `${missing.join(' and ')} not set. Add them to the '${environment}' GitHub Environment or the repo secrets, and pass secrets: inherit.`;
     annotate('Ship', message);
-    await notify(env, manifest, { environment, outcome: 'failed', failures: [message] });
+    await notify(env, github, manifest, { environment, outcome: 'failed', failures: [message] });
     return 1;
   }
 
@@ -238,7 +251,7 @@ async function deploy(environment: string): Promise<number> {
   if (frozenFailure) {
     annotate('Ship', sentence(frozenFailure));
     summarise(env.GITHUB_STEP_SUMMARY, `### Ship blocked for ${environment}\n\n- ${frozenFailure}\n`);
-    await notify(env, manifest, { environment, outcome: 'blocked', failures: [frozenFailure] });
+    await notify(env, github, manifest, { environment, outcome: 'blocked', failures: [frozenFailure] });
     return 1;
   }
 
@@ -257,14 +270,14 @@ async function deploy(environment: string): Promise<number> {
   if (blocked) {
     annotate('Ship', env.SHIP_ROLLBACK ? sentence(blocked) : `${sentence(blocked)} Not deploying an older commit over a newer one.`);
     summarise(env.GITHUB_STEP_SUMMARY, `### Ship blocked for ${environment}\n\n- ${blocked}\n`);
-    await notify(env, manifest, { environment, outcome: 'blocked', failures: [blocked] });
+    await notify(env, github, manifest, { environment, outcome: 'blocked', failures: [blocked] });
     return 1;
   }
 
   const created = await createDeployment(github, env, environment);
   if ('error' in created) {
     annotate('Ship', created.error);
-    await notify(env, manifest, { environment, outcome: 'failed', failures: [created.error] });
+    await notify(env, github, manifest, { environment, outcome: 'failed', failures: [created.error] });
     return 1;
   }
   const deployment = created.id;
@@ -302,7 +315,7 @@ async function deploy(environment: string): Promise<number> {
     : { state: smoke ? 'error' : 'failure', logUrl };
   const recorded = await recordStatus(github, deployment, status);
 
-  await notify(env, manifest, {
+  await notify(env, github, manifest, {
     environment,
     outcome: outcomeOf(results),
     previousSha,
@@ -331,7 +344,7 @@ async function report(environment: string): Promise<number> {
   if (smoke) annotate('Ship smoke', smoke.detail ?? 'smoke check failed');
   const components = smoke ? [deployComponent, smoke] : [deployComponent];
   summarise(env.GITHUB_STEP_SUMMARY, renderSummary(environment, env.SHIP_SHA, components));
-  await notify(env, manifest, {
+  await notify(env, github, manifest, {
     environment,
     outcome: deployedOk && !smoke ? 'shipped' : 'failed',
     previousSha,

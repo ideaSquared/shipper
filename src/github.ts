@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { CheckRun } from './gate.ts';
 import type { Comparison } from './notify.ts';
+import { describeVersion, newestVersions } from './version.ts';
 
 export type GitHubClient = {
   isOnBranch(sha: string, branch: string): Promise<boolean>;
@@ -14,6 +15,9 @@ export type GitHubClient = {
   compare(base: string, head: string): Promise<Comparison>;
   // GitHub's compare status of base...head: "ahead", "behind", "identical" or "diverged".
   relation(base: string, head: string): Promise<string>;
+  // The product version of `sha`: the highest published version it contains, plus how many commits it is past
+  // it. undefined when none of the recent releases is a version it contains.
+  version(sha: string): Promise<string | undefined>;
   defaultBranch(): Promise<string>;
   headSha(branch: string): Promise<string>;
   readFile(path: string, ref: string): Promise<string | undefined>;
@@ -115,6 +119,7 @@ const RunStatusSchema = z.object({ status: z.string() });
 const UNFINISHED = new Set(['pending', 'queued', 'waiting', 'in_progress']);
 
 const RepoSchema = z.object({ default_branch: z.string() });
+const ReleasesSchema = z.array(z.object({ tag_name: z.string(), draft: z.boolean().default(false) }));
 const CommitSchema = z.object({ sha: z.string() });
 const ContentSchema = z.object({ content: z.string(), encoding: z.string() });
 const DeploymentListSchema = z.array(
@@ -278,6 +283,17 @@ export function createGitHubClient(repository: string, token: string | undefined
           url: commit.html_url,
         })),
       };
+    },
+    async version(sha) {
+      const releases = await get('/releases?per_page=20', ReleasesSchema);
+      const tags = newestVersions(releases.filter((release) => !release.draft).map((release) => release.tag_name));
+      // One at a time: the first is nearly always the answer, and only a rollback looks further back.
+      return tags.reduce<Promise<string | undefined>>(async (earlier, tag) => {
+        const found = await earlier;
+        if (found) return found;
+        const { status, total_commits } = await get(`/compare/${encodeURIComponent(tag)}...${sha}?per_page=1`, CompareSchema);
+        return status === 'identical' || status === 'ahead' ? describeVersion(tag, total_commits) : undefined;
+      }, Promise.resolve(undefined));
     },
     async defaultBranch() {
       return (await get('', RepoSchema)).default_branch;

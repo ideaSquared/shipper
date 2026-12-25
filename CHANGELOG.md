@@ -4,6 +4,15 @@ All notable changes are listed here, following [Keep a Changelog](https://keepac
 and [Semantic Versioning](https://semver.org/). Every PR adds an entry and bumps `version` in
 `package.json`; merging it tags `vX.Y.Z` and publishes the GitHub Release. `v1` is moved by hand.
 
+## [1.2.0] - 2026-12-25
+
+### Added
+
+- The Discord deploy message names the product's version: `v1.0.0-beta.3` when the commit is that release, or
+  `v1.0.0-beta.3 + 5 commits` when it is past it. It comes from the repo's published GitHub Releases with a
+  semantic version tag; a repo without one gets the same message as before.
+- `deploy.yml` takes a `version` input, for a repo that publishes its release only after the deploy.
+
 ## [1.1.0] - 2026-12-25
 
 ### Added

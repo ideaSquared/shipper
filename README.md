@@ -257,6 +257,11 @@ ideaSquared bot (`POST /ship`). The bot posts it as an embed to the project's `-
 who shipped, when, the commit that was live before and the one now live, the commits in between,
 and each component's result (deployed, rolled back with the reason, failed, or skipped).
 
+The message names the product's version, read from the repo's published GitHub Releases whose tag is a
+semantic version: `v1.0.0-beta.3` when the commit is that release, `v1.0.0-beta.3 + 5 commits` when it is
+past it, nothing when the repo has none. A repo that publishes the release after the deploy passes the
+coming version as `deploy.yml`'s `version` input.
+
 It needs two things:
 
 - `discord:` in `ship.yaml`, naming the bot project (`ads`, `pairflix`, `creatrgrid`, `ideasquared`,
@@ -431,6 +436,7 @@ jobs:
     with:
       environment: production
       shipper-ref: <full-commit-sha> # v1.x
+      # version: v1.0.0-beta.3 # named in the Discord message (empty: worked out from releases)
       # wait-minutes: 30 # how long the gate waits for running checks (0: fail at once)
     secrets: inherit
 ```
