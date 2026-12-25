@@ -503,27 +503,25 @@ To bump, change both SHAs to the new release's commit. Dependabot for GitHub Act
 github-actions`) updates the `uses:` pin and its version comment for you; it does not know about
 `shipper-ref`, so change that to match in the same PR.
 
-Releases are SemVer. The release PR bumps `version` in `package.json` (1.x.y while `v1` is the line) and
-adds a `CHANGELOG.md` entry; the Release workflow then tags that version as an annotated `vX.Y.Z`,
-publishes a GitHub Release with generated notes, and moves `v1`. A version already tagged on another commit is
-refused; re-running after a failed release reuses the tag.
+Releases are SemVer. Every PR bumps `version` in `package.json` (1.x.y while `v1` is the line) and adds a
+`CHANGELOG.md` entry. Once CI passes on main, the Release workflow tags that version as an annotated `vX.Y.Z` and
+publishes a GitHub Release with generated notes. A version that is already released is left alone.
 
-Callers that still use `@v1` keep working, but they take whatever `v1` points at. `v1` moves only by an
-approved manual release: Actions > Release > Run workflow (optionally a full commit SHA; empty means the
-head of `main`). The `release` job runs in the protected `release` GitHub Environment, so a required
-reviewer must approve before the tag moves, and CI never moves it. The run refuses a commit that is
-not on `main`, or whose CI `test` job has not passed.
+Callers that still use `@v1` keep working, but they take whatever `v1` points at. `v1` moves only by hand:
+Actions > Move v1 > Run workflow (optionally a full commit SHA; empty means the head of `main`). The job runs in the
+`release` GitHub Environment; it waits for approval only if that environment has required reviewers. The run
+refuses a commit that is not on `main`, has not been released, or whose CI `test` job has not passed.
 
 A breaking change to `ship.yaml` or the workflow inputs gets a new `v2` tag instead. Mark it in the commit
-(`feat!: …` or a `BREAKING CHANGE:` footer): the release run refuses to move `v1` over it; create `v2` by hand.
+(`feat!: …` or a `BREAKING CHANGE:` footer): the Move v1 run refuses to move `v1` over it; create `v2` by hand.
 
 ### Releasing a new shipper version
 
 1. Merge the change PR with `version` bumped in `package.json` and an entry in `CHANGELOG.md`. A
    breaking change (`feat!:` or a `BREAKING CHANGE:` footer) is a new major: create `v2` by hand, because
-   the release run refuses to move `v1` over it.
-2. Run Actions > Release > Run workflow and approve the `release` environment. It tags `vX.Y.Z`, publishes
-   the GitHub Release and moves `v1`. Re-running after a failure reuses the tag.
+   the Move v1 run refuses to move `v1` over it.
+2. The Release workflow tags `vX.Y.Z` and publishes the GitHub Release once CI passes. Re-running it after a
+   failure reuses the tag. For callers still on `@v1`, run Actions > Move v1 > Run workflow.
 3. Product repos: Dependabot's `github-actions` update opens a PR that bumps the `uses:` SHA. The
    "shipper pins match" check in their `ci.yml` fails until `shipper-ref` is the same SHA. The Dependency
    sweep (a scheduled task outside this repo) pushes that fix, unless the CHANGELOG lists a breaking change
