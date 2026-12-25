@@ -58,6 +58,7 @@ function setup({
       environment.endsWith('-break-glass') ? [] : [{ sha: LIVE, createdAt: '2026-12-16T21:00:00Z', creator: 'octocat', state: 'success' }],
     compare: async () => ({ totalCommits: 1, url: 'u', commits: [{ sha: HEAD, message: 'fix it', author: 'octocat', url: 'u' }] }),
     relation: async () => 'ahead',
+    version: async () => 'v1.0.0-beta.3 + 1 commit',
     readVariable: async () => undefined,
     currentUser: async () => 'octocat',
     createDeployment: async (deployment) => created.push(deployment),
@@ -123,7 +124,12 @@ describe('ship break-glass', () => {
       'pnpm exec wrangler deploy --message ship ccccccc by octocat (break glass) --env staging',
     ]);
     expect(t.commands.every(({ cwd }) => cwd.startsWith('/tmp/copy'))).toBe(true);
-    expect(t.reports[0]).toMatchObject({ outcome: 'shipped', previousSha: LIVE, breakGlass: { reason: 'Actions is down', approvedBy: 'alex' } });
+    expect(t.reports[0]).toMatchObject({
+      outcome: 'shipped',
+      productVersion: 'v1.0.0-beta.3 + 1 commit',
+      previousSha: LIVE,
+      breakGlass: { reason: 'Actions is down', approvedBy: 'alex' },
+    });
     expect(t.removed).toEqual(['/tmp/copy']);
   });
 

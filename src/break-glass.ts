@@ -304,6 +304,8 @@ async function ship(ctx: Context, env: string, path: string, approved: Approved,
       actor: approved.actor,
       at: options.now(),
       sha,
+      // Not knowing the version only leaves it out of the message.
+      productVersion: await ctx.client.version(sha).catch(() => undefined),
       runUrl: commitUrl,
       previousSha: approved.live,
       comparison: approved.comparison,

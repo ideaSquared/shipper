@@ -62,6 +62,11 @@ describe('buildReport', () => {
     expect(report.commits.map((commit) => commit.message)).toEqual(['newer change', 'older change']);
   });
 
+  it('names the product version only when there is one', () => {
+    expect(buildReport({ ...input, productVersion: 'v1.0.0-beta.3' }).productVersion).toBe('v1.0.0-beta.3');
+    expect(buildReport(input)).not.toHaveProperty('productVersion');
+  });
+
   it('lists at most ten commits but keeps the true total', () => {
     const commits = Array.from({ length: 25 }, (_, i) => ({ sha: `${i}`, message: `c${i}`, author: 'a', url: 'u' }));
     const report = buildReport({ ...input, comparison: { totalCommits: 25, url: 'u', commits } });

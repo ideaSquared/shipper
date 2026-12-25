@@ -21,6 +21,8 @@ export type ShipReport = {
   actor: string;
   at: string;
   sha: string;
+  // The product's version, e.g. `v1.0.0-beta.3` or `v1.0.0-beta.3 + 5 commits` (`version` is this format's own).
+  productVersion?: string;
   previousSha: string | null;
   compareUrl: string | null;
   runUrl: string;
@@ -52,6 +54,7 @@ export type ReportInput = {
   at: Date;
   sha: string;
   runUrl: string;
+  productVersion?: string;
   previousSha?: string;
   comparison?: Comparison;
   components?: ComponentResult[];
@@ -70,6 +73,7 @@ export function buildReport(input: ReportInput): ShipReport {
     actor: input.actor,
     at: input.at.toISOString(),
     sha: input.sha,
+    ...(input.productVersion ? { productVersion: input.productVersion } : {}),
     previousSha: input.previousSha ?? null,
     compareUrl: input.comparison?.url ?? null,
     runUrl: input.runUrl,

@@ -43,6 +43,7 @@ function fakeClient(overrides: Partial<GitHubClient> = {}): Fake {
     deployingTo: async () => [],
     lastLiveDeployment: async () => LIVE,
     relation: async () => 'ahead',
+    version: async () => undefined,
     compare: async () => ({
       totalCommits: 2,
       url: 'https://github.com/acme/app/compare/a...c',

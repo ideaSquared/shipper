@@ -26,6 +26,37 @@ describe('createGitHubClient', () => {
     expect(await github.isOnBranch('ccc', 'main')).toBe(false);
   });
 
+  describe('version', () => {
+    const releases = ['v1.0.0-beta.9', 'v1.0.0-beta.10', 'v1.0.0-alpha.20', 'nightly'].map((tag_name) => ({ tag_name }));
+
+    it('names the release when the commit is one, and otherwise the commits since the highest', async () => {
+      const { fetch } = fakeFetch({
+        '/releases?per_page=20': releases,
+        '/compare/v1.0.0-beta.10...aaa?per_page=1': { status: 'identical', total_commits: 0 },
+        '/compare/v1.0.0-beta.10...bbb?per_page=1': { status: 'ahead', total_commits: 5 },
+        '/compare/v1.0.0-beta.10...ccc?per_page=1': { status: 'ahead', total_commits: 1 },
+      });
+      const github = createGitHubClient('acme/app', 'token', fetch);
+      expect(await github.version('aaa')).toBe('v1.0.0-beta.10');
+      expect(await github.version('bbb')).toBe('v1.0.0-beta.10 + 5 commits');
+      expect(await github.version('ccc')).toBe('v1.0.0-beta.10 + 1 commit');
+    });
+
+    it('names the older release a rollback puts back', async () => {
+      const { fetch } = fakeFetch({
+        '/releases?per_page=20': releases,
+        '/compare/v1.0.0-beta.10...old?per_page=1': { status: 'behind', total_commits: 0 },
+        '/compare/v1.0.0-beta.9...old?per_page=1': { status: 'identical', total_commits: 0 },
+      });
+      expect(await createGitHubClient('acme/app', 'token', fetch).version('old')).toBe('v1.0.0-beta.9');
+    });
+
+    it('has none when the repo has no published version', async () => {
+      const { fetch } = fakeFetch({ '/releases?per_page=20': [{ tag_name: 'nightly' }, { tag_name: 'v2.0.0', draft: true }] });
+      expect(await createGitHubClient('acme/app', 'token', fetch).version('aaa')).toBeUndefined();
+    });
+  });
+
   it('lists only the environments with a successful deployment of the commit', async () => {
     const { fetch } = fakeFetch({
       '/deployments?sha=aaa&environment=staging&per_page=100': [{ id: 1 }, { id: 2 }],

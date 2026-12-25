@@ -18,6 +18,7 @@ export function buildReport(input) {
         actor: input.actor,
         at: input.at.toISOString(),
         sha: input.sha,
+        ...(input.productVersion ? { productVersion: input.productVersion } : {}),
         previousSha: input.previousSha ?? null,
         compareUrl: input.comparison?.url ?? null,
         runUrl: input.runUrl,
