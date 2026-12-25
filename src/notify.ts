@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { z } from 'zod';
 import type { ComponentResult } from './cloudflare.ts';
 
 export type Outcome = 'shipped' | 'rolled-back' | 'failed' | 'blocked';
@@ -42,6 +43,38 @@ export function outcomeOf(results: readonly ComponentResult[]): Outcome {
   if (results.every((result) => result.status === 'deployed')) return 'shipped';
   if (results.some((result) => result.status === 'rolled-back')) return 'rolled-back';
   return 'failed';
+}
+
+// What a repo that deploys with its own workflow says it did, one entry per component. The bot clips what it
+// shows further; these limits only stop something that can't be a component list.
+const ComponentsSchema = z
+  .array(
+    z.object({
+      name: z.string().trim().min(1).max(256),
+      status: z.enum(['deployed', 'failed', 'rolled-back', 'skipped']),
+      url: z
+        .url({ protocol: /^https?$/ })
+        .max(2048)
+        .optional(),
+      detail: z.string().max(1024).optional(),
+    }),
+  )
+  .max(50);
+
+// Reads `report.yml`'s `components` input. No components when it is empty or unusable; `problem` says why it is unusable.
+export function componentsFromInput(value: string | undefined): { components: ComponentResult[]; problem?: string } {
+  if (!value?.trim()) return { components: [] };
+  let json: unknown;
+  try {
+    json = JSON.parse(value);
+  } catch {
+    // Not passing on the parser's message: it quotes the input.
+    return { components: [], problem: 'not valid JSON' };
+  }
+  const result = ComponentsSchema.safeParse(json);
+  if (result.success) return { components: result.data };
+  const [issue] = result.error.issues;
+  return { components: [], problem: `${issue?.path.join('.') || '(root)'}: ${issue?.message}` };
 }
 
 export type ReportInput = {

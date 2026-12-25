@@ -11,7 +11,7 @@ import { environmentOf, parseManifest, type Manifest } from './manifest.ts';
 import { run } from './run.ts';
 import { runSmoke, smokeAfterDeploy, smokeComponent } from './smoke.ts';
 import { formatDuration, waitForGate, waitingFor } from './queue.ts';
-import { buildReport, outcomeOf, sendReport, shipActor, type Comparison, type ReportInput } from './notify.ts';
+import { buildReport, componentsFromInput, outcomeOf, sendReport, shipActor, type Comparison, type ReportInput } from './notify.ts';
 
 const EnvSchema = z.object({
   SHIP_REPO_ROOT: z.string().min(1),
@@ -328,7 +328,11 @@ async function deploy(environment: string): Promise<number> {
 // After a repo deployed with its own workflow (the gate.yml + report.yml path): sends the Discord
 // message for the deploy job's result. Only ever warns: the deploy already happened.
 async function report(environment: string): Promise<number> {
-  const env = EnvSchema.extend({ SHIP_OUTCOME: z.string().default('failure') }).parse(process.env);
+  const env = EnvSchema.extend({
+    SHIP_OUTCOME: z.string().default('failure'),
+    // The workflow's `components` input: what the caller's deploy did per component, as JSON.
+    SHIP_COMPONENTS: z.string().optional(),
+  }).parse(process.env);
   const manifest = loadManifest(env.SHIP_REPO_ROOT);
   const github = createGitHubClient(env.GITHUB_REPOSITORY, env.GITHUB_TOKEN);
   const deployments = await github.deployments(environment, 30).catch((error: unknown) => {
@@ -339,10 +343,18 @@ async function report(environment: string): Promise<number> {
   const previousSha = deployments.find((d) => (d.state === 'success' || d.state === 'inactive') && d.sha !== env.SHIP_SHA)?.sha;
   const deployedOk = env.SHIP_OUTCOME === 'success';
   const deployComponent: ComponentResult = { name: 'deploy', status: deployedOk ? 'deployed' : 'failed', detail: `deploy job: ${env.SHIP_OUTCOME}` };
+  const supplied = componentsFromInput(env.SHIP_COMPONENTS);
+  if (supplied.problem) {
+    annotate('Ship', `Ignored the components input, so the deploy is reported as one component: ${supplied.problem}`, 'warning');
+  }
+  // A failed job whose components all look fine (it failed around the deploy itself) still needs its own line.
+  const explained = deployedOk || supplied.components.some((c) => c.status === 'failed' || c.status === 'rolled-back');
+  const listed = explained ? supplied.components : [...supplied.components, deployComponent];
+  const deployed = listed.length > 0 ? listed : [deployComponent];
   // Smoke checks run only for a successful deploy, before reporting, so a failure shows as a failed deploy.
   const smoke = deployedOk ? smokeComponent(manifest, environment, await runSmoke(manifest, environment, { fetch, sleep: (ms) => sleep(ms) })) : undefined;
   if (smoke) annotate('Ship smoke', smoke.detail ?? 'smoke check failed');
-  const components = smoke ? [deployComponent, smoke] : [deployComponent];
+  const components = smoke ? [...deployed, smoke] : deployed;
   summarise(env.GITHUB_STEP_SUMMARY, renderSummary(environment, env.SHIP_SHA, components));
   await notify(env, github, manifest, {
     environment,

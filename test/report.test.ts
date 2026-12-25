@@ -1,0 +1,138 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ShipReport } from '../src/notify.ts';
+
+// The retries of a failing smoke check wait for real.
+vi.mock('node:timers/promises', () => ({ setTimeout: async () => undefined }));
+
+const SMOKE_URL = 'https://app.example.com/health';
+const MANIFEST = `
+product: adopt-dont-shop
+discord: ads
+environments:
+  staging: {}
+components:
+  stack: { type: external, workflow: .github/workflows/deploy.yml }
+smoke:
+  staging: [${SMOKE_URL}]
+`;
+
+const LIST = [
+  { name: 'service-auth', status: 'deployed', detail: 'healthy' },
+  { name: 'service-pets', status: 'rolled-back', detail: 'back on its previous version', url: 'https://pets.example.com' },
+  { name: 'service-chat', status: 'failed' },
+  { name: 'app-client', status: 'skipped', detail: 'unchanged' },
+];
+const FALLBACK = [{ name: 'deploy', status: 'deployed', detail: 'deploy job: success' }];
+
+let dir: string;
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'ship-report-'));
+  writeFileSync(join(dir, 'ship.yaml'), MANIFEST);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+// Runs `node src/main.ts report staging` in this process, with GitHub, the bot and the smoke URL faked.
+async function runReport(components: string | undefined, { outcome = 'success', smokeStatus = 200 } = {}) {
+  const summary = join(dir, 'summary.md');
+  const env = {
+    SHIP_REPO_ROOT: dir,
+    GITHUB_REPOSITORY: 'acme/app',
+    SHIP_SHA: 'bbbbbbb1234567890bbbbbbb1234567890bbbbbb',
+    GITHUB_STEP_SUMMARY: summary,
+    GITHUB_TOKEN: 't',
+    SHIP_VERSION: 'v1.0.0',
+    SHIP_NOTIFY_URL: 'https://bot.example.com/ship',
+    SHIP_NOTIFY_SECRET: 's3cret',
+    SHIP_OUTCOME: outcome,
+    SHIP_COMPONENTS: components,
+  };
+  Object.entries(env).forEach(([name, value]) => vi.stubEnv(name, value));
+  const sent: ShipReport[] = [];
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url === env.SHIP_NOTIFY_URL) sent.push(JSON.parse(String(init?.body)));
+    if (url === SMOKE_URL) return new Response('', { status: smokeStatus });
+    return new Response('[]');
+  });
+  const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+  process.argv = ['node', 'src/main.ts', 'report', 'staging'];
+  const code = await new Promise<number>((resolve, reject) => {
+    // `exit` never returns, which a mock that lets the test go on cannot satisfy.
+    vi.spyOn(process, 'exit').mockImplementation(((exitCode: number) => resolve(exitCode)) as typeof process.exit);
+    vi.resetModules();
+    import('../src/main.ts').catch(reject);
+  });
+  const lines = log.mock.calls.map(([line]) => String(line));
+  return {
+    code,
+    report: sent[0],
+    summary: readFileSync(summary, 'utf8'),
+    warnings: lines.filter((line) => line.startsWith('::warning')),
+  };
+}
+
+describe('report', () => {
+  it("lists the caller's components in the message and the job summary", async () => {
+    const { code, report, summary, warnings } = await runReport(JSON.stringify(LIST));
+    expect(code).toBe(0);
+    expect(report?.components).toEqual(LIST);
+    expect(summary).toContain('| service-pets | rolled-back | https://pets.example.com | back on its previous version |');
+    expect(summary).not.toContain('| deploy |');
+    expect(warnings).toEqual([]);
+  });
+
+  it('takes the outcome from the deploy job, not from the components', async () => {
+    expect((await runReport(JSON.stringify(LIST))).report?.outcome).toBe('shipped');
+    expect((await runReport(JSON.stringify(LIST.slice(0, 1)), { outcome: 'failure' })).report?.outcome).toBe('failed');
+  });
+
+  it('keeps the deploy job line when the job failed and no component says why', async () => {
+    const healthy = [LIST[0], LIST[3]];
+    const { report } = await runReport(JSON.stringify(healthy), { outcome: 'failure' });
+    expect(report?.components).toEqual([...healthy, { name: 'deploy', status: 'failed', detail: 'deploy job: failure' }]);
+    expect((await runReport(JSON.stringify(LIST), { outcome: 'failure' })).report?.components).toEqual(LIST);
+  });
+
+  it.each([undefined, '', ' ', '[]'])('reports the deploy job alone, without a warning, for %j', async (components) => {
+    const { code, report, summary, warnings } = await runReport(components);
+    expect(code).toBe(0);
+    expect(report).toMatchObject({ outcome: 'shipped', components: FALLBACK });
+    expect(summary).toContain('| deploy | deployed |  | deploy job: success |');
+    expect(warnings).toEqual([]);
+  });
+
+  it.each([
+    ['invalid JSON', '[{"name":"hunter2"', 'not valid JSON'],
+    ['not a list', '{"name":"hunter2"}', '(root): '],
+    ['an unknown status', '[{"name":"a","status":"hunter2"}]', '0.status: '],
+    ['an empty name', '[{"name":" ","status":"deployed","detail":"hunter2"}]', '0.name: '],
+    ['a URL that is not http(s)', '[{"name":"a","status":"deployed","url":"javascript:hunter2"}]', '0.url: '],
+    ['a detail that is too long', JSON.stringify([{ name: 'a', status: 'deployed', detail: 'hunter2'.repeat(200) }]), '0.detail: '],
+    ['too many entries', JSON.stringify(Array.from({ length: 51 }, () => ({ name: 'hunter2', status: 'deployed' }))), '(root): '],
+  ])('warns and reports the deploy job alone for %s', async (_case, components, reason) => {
+    const { code, report, warnings } = await runReport(components);
+    expect(code).toBe(0);
+    expect(report).toMatchObject({ outcome: 'shipped', components: FALLBACK });
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain(`Ignored the components input, so the deploy is reported as one component: ${reason}`);
+    expect(warnings[0]).not.toContain('hunter2');
+  });
+
+  it("adds a failed smoke check after the caller's components", async () => {
+    const { code, report, summary } = await runReport(JSON.stringify(LIST), { smokeStatus: 503 });
+    expect(code).toBe(1);
+    expect(report?.outcome).toBe('failed');
+    expect(report?.components.slice(0, -1)).toEqual(LIST);
+    expect(report?.components.at(-1)).toMatchObject({ name: 'smoke', status: 'failed' });
+    expect(summary).toContain('| smoke | failed |');
+  });
+});
