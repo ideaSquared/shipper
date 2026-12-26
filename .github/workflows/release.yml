@@ -12,9 +12,11 @@ on:
 permissions:
   contents: read
 
+# Every waiting run is kept (`queue: max`), so merges close together each get their release.
 concurrency:
   group: release
   cancel-in-progress: false
+  queue: max
 
 jobs:
   release:

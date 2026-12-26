@@ -9,10 +9,12 @@ on:
 permissions:
   contents: read
 
-# Pull-request runs cancel superseded ones; runs on main never cancel.
+# Pull-request runs cancel superseded ones. Runs on main never cancel and all wait their turn (`queue: max`): by default
+# GitHub keeps one waiting run per group and cancels the rest, and a version whose CI is cancelled is never released.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  queue: ${{ github.event_name == 'pull_request' && 'single' || 'max' }}
 
 jobs:
   test:
