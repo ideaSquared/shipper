@@ -4,6 +4,13 @@ All notable changes are listed here, following [Keep a Changelog](https://keepac
 and [Semantic Versioning](https://semver.org/). Every PR adds an entry and bumps `version` in
 `package.json`; merging it tags `vX.Y.Z` and publishes the GitHub Release. `v1` is moved by hand.
 
+## [1.4.0] - 2026-12-26
+
+### Added
+
+- `report.yml` takes a `sha` input: the commit the caller's deploy put live, for a rollback workflow that deploys an
+  older commit than the run's own. Without it the report names the run's own commit, as before.
+
 ## [1.3.1] - 2026-12-26
 
 ### Fixed

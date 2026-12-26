@@ -42,12 +42,13 @@ afterEach(() => {
 });
 
 // Runs `node src/main.ts report staging` in this process, with GitHub, the bot and the smoke URL faked.
-async function runReport(components: string | undefined, { outcome = 'success', smokeStatus = 200 } = {}) {
+async function runReport(components: string | undefined, { outcome = 'success', smokeStatus = 200, github = {} as Record<string, unknown> } = {}) {
   const summary = join(dir, 'summary.md');
   const env = {
     SHIP_REPO_ROOT: dir,
     GITHUB_REPOSITORY: 'acme/app',
     SHIP_SHA: 'bbbbbbb1234567890bbbbbbb1234567890bbbbbb',
+    GITHUB_RUN_ID: '42',
     GITHUB_STEP_SUMMARY: summary,
     GITHUB_TOKEN: 't',
     SHIP_VERSION: 'v1.0.0',
@@ -61,7 +62,8 @@ async function runReport(components: string | undefined, { outcome = 'success', 
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (url === env.SHIP_NOTIFY_URL) sent.push(JSON.parse(String(init?.body)));
     if (url === SMOKE_URL) return new Response('', { status: smokeStatus });
-    return new Response('[]');
+    const route = Object.keys(github).find((path) => url.startsWith(`https://api.github.com/repos/acme/app${path}`));
+    return new Response(JSON.stringify(route ? github[route] : []));
   });
   const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
   process.argv = ['node', 'src/main.ts', 'report', 'staging'];
@@ -125,6 +127,21 @@ describe('report', () => {
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain(`Ignored the components input, so the deploy is reported as one component: ${reason}`);
     expect(warnings[0]).not.toContain('hunter2');
+  });
+
+  it("takes what was live before from an earlier run, not from this run's record of its own commit", async () => {
+    // A rollback started from main: GitHub records the run's commit (1), which is not what was live (2).
+    const deployment = (id: number, letter: string) => ({ id, sha: letter.repeat(40), created_at: '2026-12-26T10:00:00Z', creator: null });
+    const run = (id: number) => `https://github.com/acme/app/actions/runs/${id}`;
+    const { report } = await runReport(undefined, {
+      github: {
+        '/deployments/1/statuses': [{ state: 'success', log_url: `${run(42)}/job/7` }],
+        '/deployments/2/statuses': [{ state: 'inactive', log_url: run(41) }],
+        '/deployments?': [deployment(1, 'a'), deployment(2, 'c')],
+        '/compare/': { status: 'behind', total_commits: 0, html_url: 'https://github.com/acme/app/compare/c...b' },
+      },
+    });
+    expect(report).toMatchObject({ outcome: 'shipped', sha: 'bbbbbbb1234567890bbbbbbb1234567890bbbbbb', previousSha: 'c'.repeat(40) });
   });
 
   it("adds a failed smoke check after the caller's components", async () => {

@@ -86,7 +86,8 @@ export function isAccessError(error: unknown): error is GitHubApiError {
   return error instanceof GitHubApiError && (error.status === 403 || error.status === 404) && !error.rateLimited;
 }
 
-export type DeploymentSummary = { sha: string; createdAt: string; creator: string; state: string };
+// `runId`: the Actions run of this repo its latest status links to, if any.
+export type DeploymentSummary = { sha: string; createdAt: string; creator: string; state: string; runId?: string };
 export type RunSummary = { id: number; status: string; conclusion: string | null; url: string; createdAt: string };
 export type StepSummary = { name: string; status: string; conclusion: string | null };
 export type JobSummary = { name: string; status: string; conclusion: string | null; steps?: StepSummary[] };
@@ -321,12 +322,14 @@ export function createGitHubClient(repository: string, token: string | undefined
       const list = await get(`/deployments?${query}`, DeploymentListSchema);
       return Promise.all(
         list.map(async (deployment) => {
-          const [latest] = await get(`/deployments/${deployment.id}/statuses?per_page=1`, StatusesSchema);
+          const [latest] = await get(`/deployments/${deployment.id}/statuses?per_page=1`, LinkedStatusesSchema);
+          const runId = runIdOf(latest?.log_url) ?? runIdOf(latest?.target_url);
           return {
             sha: deployment.sha,
             createdAt: deployment.created_at,
             creator: deployment.creator?.login ?? 'unknown',
             state: latest?.state ?? 'pending',
+            ...(runId ? { runId } : {}),
           };
         }),
       );

@@ -16,6 +16,10 @@ on:
         description: The deploy job's result (needs.<job>.result) — success, failure or cancelled.
         type: string
         required: true
+      sha:
+        description: Full SHA of the commit the deploy put live, for a caller that deploys another commit than the run's own (a rollback). Empty reports the commit the run is for (github.sha).
+        type: string
+        default: ''
       components:
         description: JSON array of { name, status, url?, detail? } describing what the caller's deploy did per component; status is deployed, failed, rolled-back or skipped. Empty, [] or unusable reports the deploy job as one component.
         type: string
@@ -66,7 +70,7 @@ jobs:
           SHIP_ENVIRONMENT: ${{ inputs.environment }}
           SHIP_OUTCOME: ${{ inputs.outcome }}
           SHIP_COMPONENTS: ${{ inputs.components }}
-          SHIP_SHA: ${{ github.sha }}
+          SHIP_SHA: ${{ inputs.sha || github.sha }}
           SHIP_REPO_ROOT: ${{ github.workspace }}/app
           GITHUB_TOKEN: ${{ github.token }}
           SHIP_NOTIFY_SECRET: ${{ secrets.SHIP_NOTIFY_SECRET }}
