@@ -4,6 +4,13 @@ All notable changes are listed here, following [Keep a Changelog](https://keepac
 and [Semantic Versioning](https://semver.org/). Every PR adds an entry and bumps `version` in
 `package.json`; merging it tags `vX.Y.Z` and publishes the GitHub Release. `v1` is moved by hand.
 
+## [1.3.1] - 2026-12-26
+
+### Fixed
+
+- When several PRs merge close together, each version gets its tag and GitHub Release. GitHub could cancel the CI or
+  Release run of one in the middle, which left that version unreleased.
+
 ## [1.3.0] - 2026-12-25
 
 ### Added
