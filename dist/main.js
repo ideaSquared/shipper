@@ -15,7 +15,7 @@ import { buildReport, componentsFromInput, outcomeOf, sendReport, shipActor } fr
 const EnvSchema = z.object({
     SHIP_REPO_ROOT: z.string().min(1),
     GITHUB_REPOSITORY: z.string().min(1),
-    // The commit to deploy: the workflow's `sha` input, or the run's own commit.
+    // The commit to deploy or report: the workflow's `sha` input, or the run's own commit.
     SHIP_SHA: z.string().min(1),
     // `rollback: true`: put back a commit that was live before, even though it is older than what is live.
     SHIP_ROLLBACK: z
@@ -305,8 +305,9 @@ async function report(environment) {
         annotate('Ship', `Could not read the deploys to ${environment}: ${String(error)}`, 'warning');
         return [];
     });
-    // Newest first, so the first live commit that isn't this one is what was live before.
-    const previousSha = deployments.find((d) => (d.state === 'success' || d.state === 'inactive') && d.sha !== env.SHIP_SHA)?.sha;
+    // Newest first, so the first live commit that isn't this one is what was live before. GitHub records the caller's
+    // deploy job under the run's own commit, which with the `sha` input is not the one deployed: skip this run's record.
+    const previousSha = deployments.find((d) => (d.state === 'success' || d.state === 'inactive') && d.sha !== env.SHIP_SHA && !(d.runId && d.runId === env.GITHUB_RUN_ID))?.sha;
     const deployedOk = env.SHIP_OUTCOME === 'success';
     const deployComponent = { name: 'deploy', status: deployedOk ? 'deployed' : 'failed', detail: `deploy job: ${env.SHIP_OUTCOME}` };
     const supplied = componentsFromInput(env.SHIP_COMPONENTS);

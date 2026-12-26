@@ -490,6 +490,9 @@ jobs:
   records the Deployment for the run's commit, which is what `ship status`, the gate and the
   board read.
 - The report posts the usual Discord message with the commit range since the last live commit.
+- `sha` on the report is the full SHA of the commit the deploy put live, for a workflow that deploys another commit
+  than the run's own, such as the repo's rollback workflow. Report a rollback that worked as `outcome: success` with
+  the commit that is back: the message and the board then show that commit as live. Empty means the run's own commit.
 - `components` is a JSON array such as `[{"name":"api","status":"deployed","detail":"healthy"}]`: `status` is
   `deployed`, `failed`, `rolled-back` or `skipped`; `url` (http or https) and `detail` are optional; at most 50 entries.
   The message and the job summary list them in place of a single `deploy` line. When it is empty, `[]` or
