@@ -38,7 +38,8 @@ env:
 
 jobs:
   report:
-    name: Report (${{ inputs.environment }})
+    # With `sha`, the job's name records which commit the run put live: later reports read it from here.
+    name: Report (${{ inputs.environment }})${{ inputs.sha != '' && format(' of {0}', inputs.sha) || '' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

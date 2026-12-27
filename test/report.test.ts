@@ -144,6 +144,69 @@ describe('report', () => {
     expect(report).toMatchObject({ outcome: 'shipped', sha: 'bbbbbbb1234567890bbbbbbb1234567890bbbbbb', previousSha: 'c'.repeat(40) });
   });
 
+  // `shas[n]` is the commit the run of record n+1 started on; `reported` is what a rollback run's report job named.
+  async function previousAfter(records: { sha: string; reported?: string; state?: string }[]) {
+    const run = (id: number) => `https://github.com/acme/app/actions/runs/${id}`;
+    // Record 0 belongs to this run (42); the rest are earlier runs, newest first.
+    const ids = records.map((_, index) => 42 - index);
+    const routes = records.flatMap(({ state = 'success', reported }, index) => [
+      [`/deployments/${ids[index]}/statuses`, [{ state, log_url: run(ids[index] ?? 0) }]],
+      [
+        `/actions/runs/${ids[index]}/jobs`,
+        {
+          jobs: [
+            { name: 'rollback', status: 'completed', conclusion: 'success' },
+            { name: `report / Report (staging)${reported ? ` of ${reported}` : ''}`, status: 'completed', conclusion: 'success' },
+          ],
+        },
+      ],
+    ]);
+    const list = records.map(({ sha }, index) => ({ id: ids[index], sha, created_at: '2026-12-26T10:00:00Z', creator: null }));
+    const { report } = await runReport(undefined, {
+      github: {
+        ...Object.fromEntries(routes),
+        '/deployments?': list,
+        '/compare/': { status: 'ahead', total_commits: 0, html_url: 'https://github.com/acme/app/compare/x...y' },
+      },
+    });
+    return report?.previousSha;
+  }
+
+  const THIS = 'bbbbbbb1234567890bbbbbbb1234567890bbbbbb';
+  const HEAD = 'a'.repeat(40);
+  const OLD = 'c'.repeat(40);
+  const OLDER = 'd'.repeat(40);
+
+  it.each([
+    ['a deploy after a deploy', [{ sha: THIS }, { sha: HEAD }, { sha: OLD }], HEAD],
+    ['a deploy after a rollback', [{ sha: THIS }, { sha: HEAD, reported: OLD }, { sha: HEAD }], OLD],
+    ['a redeploy of the commit a rollback started from', [{ sha: THIS }, { sha: THIS, reported: OLD }, { sha: THIS }], OLD],
+    ['a deploy after two rollbacks in a row', [{ sha: THIS }, { sha: HEAD, reported: OLDER }, { sha: HEAD, reported: OLD }], OLDER],
+    ['a second rollback in a row', [{ sha: HEAD }, { sha: HEAD, reported: OLD }, { sha: HEAD }], OLD],
+    ['a deploy after a failed rollback', [{ sha: THIS }, { sha: HEAD, reported: OLD, state: 'failure' }, { sha: OLDER }], OLDER],
+    ['no earlier deploy', [{ sha: THIS }], null],
+  ])('names what was really live before for %s', async (_case, records, previous) => {
+    expect(await previousAfter(records)).toBe(previous);
+  });
+
+  it("warns and takes the run's commit when the earlier run can't be read", async () => {
+    const { report, warnings } = await runReport(undefined, {
+      github: {
+        '/deployments/1/statuses': [{ state: 'success', log_url: 'https://github.com/acme/app/actions/runs/7' }],
+        '/deployments?': [{ id: 1, sha: 'a'.repeat(40), created_at: '2026-12-26T10:00:00Z', creator: null }],
+        // Not a jobs list, so reading the run fails.
+        '/actions/runs/7/jobs': {},
+      },
+    });
+    expect(report?.previousSha).toBe('a'.repeat(40));
+    expect(warnings[0]).toContain('Could not read run 7');
+  });
+
+  it('names the reported commit in the report job, where later reports read it', () => {
+    const workflow = readFileSync(new URL('../.github/workflows/report.yml', import.meta.url), 'utf8');
+    expect(workflow).toContain("name: Report (${{ inputs.environment }})${{ inputs.sha != '' && format(' of {0}', inputs.sha) || '' }}");
+  });
+
   it("adds a failed smoke check after the caller's components", async () => {
     const { code, report, summary } = await runReport(JSON.stringify(LIST), { smokeStatus: 503 });
     expect(code).toBe(1);

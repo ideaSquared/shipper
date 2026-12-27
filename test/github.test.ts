@@ -168,6 +168,18 @@ describe('createGitHubClient', () => {
     expect(await createGitHubClient('acme/app', 'token', fetch).lastLiveDeployment('production')).toBe('xxx');
   });
 
+  it('links the run of a deploy a later status without a link replaced', async () => {
+    const { fetch } = fakeFetch({
+      '/deployments?environment=production&per_page=5': [{ id: 1, sha: 'aaa', created_at: '2026-12-26T10:00:00Z', creator: null }],
+      '/deployments/1/statuses?per_page=10': [
+        { state: 'inactive', log_url: '' },
+        { state: 'success', log_url: 'https://github.com/acme/app/actions/runs/11' },
+      ],
+    });
+    const [deployment] = await createGitHubClient('acme/app', 'token', fetch).deployments('production', 5);
+    expect(deployment).toMatchObject({ state: 'inactive', runId: '11' });
+  });
+
   it('returns nothing for an environment never deployed', async () => {
     const { fetch } = fakeFetch({ '/deployments?environment=production&per_page=20': [] });
     expect(await createGitHubClient('acme/app', 'token', fetch).lastLiveDeployment('production')).toBeUndefined();

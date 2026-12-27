@@ -228,8 +228,10 @@ export function createGitHubClient(repository, token, fetchImpl = fetch) {
             const query = new URLSearchParams({ environment, per_page: String(limit) });
             const list = await get(`/deployments?${query}`, DeploymentListSchema);
             return Promise.all(list.map(async (deployment) => {
-                const [latest] = await get(`/deployments/${deployment.id}/statuses?per_page=1`, LinkedStatusesSchema);
-                const runId = runIdOf(latest?.log_url) ?? runIdOf(latest?.target_url);
+                const statuses = await get(`/deployments/${deployment.id}/statuses?per_page=10`, LinkedStatusesSchema);
+                const [latest] = statuses;
+                // A later status (such as `inactive`) may carry no link, so look back for one.
+                const runId = statuses.map((status) => runIdOf(status.log_url) ?? runIdOf(status.target_url)).find(Boolean);
                 return {
                     sha: deployment.sha,
                     createdAt: deployment.created_at,

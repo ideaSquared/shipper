@@ -4,6 +4,14 @@ All notable changes are listed here, following [Keep a Changelog](https://keepac
 and [Semantic Versioning](https://semver.org/). Every PR adds an entry and bumps `version` in
 `package.json`; merging it tags `vX.Y.Z` and publishes the GitHub Release. `v1` is moved by hand.
 
+## [1.4.1] - 2026-12-27
+
+### Fixed
+
+- `report.yml`: the first report after a rollback counts from the commit the rollback put back, not from the commit its
+  run started on, so the change list no longer misses commits. A report job given `sha` now ends its name with
+  `of <sha>`, and later reports read it from there.
+
 ## [1.4.0] - 2026-12-26
 
 ### Added
