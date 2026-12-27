@@ -489,7 +489,10 @@ jobs:
 - The repo's deploy job runs in the GitHub Environment (without `deployment: false`), so GitHub
   records the Deployment for the run's commit, which is what `ship status`, the gate and the
   board read.
-- The report posts the usual Discord message with the commit range since the last live commit.
+- The report posts the usual Discord message with the commit range since the last live commit. When the earlier run
+  passed `sha` (a rollback), that is the commit it named, read from its report job's name. Reading it needs a public
+  repo: in a private one the job log warns and the run's own commit is used. `ship status`, the gate and
+  `ship rollback` still read GitHub's Deployment, so after a rollback they show the run's commit.
 - `sha` on the report is the full SHA of the commit the deploy put live, for a workflow that deploys another commit
   than the run's own, such as the repo's rollback workflow. Report a rollback that worked as `outcome: success` with
   the commit that is back: the message and the board then show that commit as live. Empty means the run's own commit.

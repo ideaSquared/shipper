@@ -291,6 +291,33 @@ async function deploy(environment) {
     });
     return shipped && recorded ? 0 : 1;
 }
+// The commit a run's report job says it put live. report.yml names it in the job when the caller passes `sha`
+// (a rollback), since nothing else GitHub keeps about the run says which commit that was.
+function reportedSha(jobs, environment) {
+    const prefix = `Report (${environment}) of `;
+    // A reusable workflow's job is listed as "<caller's job> / <job>".
+    const names = jobs.map((job) => job.name.split(' / ').at(-1) ?? '');
+    return names.find((name) => name.startsWith(prefix))?.slice(prefix.length);
+}
+// The commit a deploy record really put live. GitHub records the caller's deploy job under the run's own commit,
+// which after a rollback is not the one running.
+async function commitPutLive(github, environment, deployment) {
+    if (!deployment.runId)
+        return deployment.sha;
+    const jobs = await github.jobs(Number(deployment.runId)).catch((error) => {
+        annotate('Ship', `Could not read run ${deployment.runId}, so taking ${deployment.sha.slice(0, 7)} as what it deployed: ${String(error)}`, 'warning');
+        return [];
+    });
+    return reportedSha(jobs, environment) ?? deployment.sha;
+}
+// What was live before this run: the newest live deploy of another commit. `deployments` is newest first.
+async function previousLiveSha(github, environment, deployments, sha) {
+    const [newest, ...older] = deployments;
+    if (!newest)
+        return undefined;
+    const live = await commitPutLive(github, environment, newest);
+    return live === sha ? previousLiveSha(github, environment, older, sha) : live;
+}
 // After a repo deployed with its own workflow (the gate.yml + report.yml path): sends the Discord
 // message for the deploy job's result. Only ever warns: the deploy already happened.
 async function report(environment) {
@@ -305,9 +332,10 @@ async function report(environment) {
         annotate('Ship', `Could not read the deploys to ${environment}: ${String(error)}`, 'warning');
         return [];
     });
-    // Newest first, so the first live commit that isn't this one is what was live before. GitHub records the caller's
-    // deploy job under the run's own commit, which with the `sha` input is not the one deployed: skip this run's record.
-    const previousSha = deployments.find((d) => (d.state === 'success' || d.state === 'inactive') && d.sha !== env.SHIP_SHA && !(d.runId && d.runId === env.GITHUB_RUN_ID))?.sha;
+    // GitHub records this run's deploy job under the run's own commit, which with the `sha` input is not the one
+    // deployed: leave this run's record out.
+    const earlier = deployments.filter((d) => (d.state === 'success' || d.state === 'inactive') && !(d.runId && d.runId === env.GITHUB_RUN_ID));
+    const previousSha = await previousLiveSha(github, environment, earlier, env.SHIP_SHA);
     const deployedOk = env.SHIP_OUTCOME === 'success';
     const deployComponent = { name: 'deploy', status: deployedOk ? 'deployed' : 'failed', detail: `deploy job: ${env.SHIP_OUTCOME}` };
     const supplied = componentsFromInput(env.SHIP_COMPONENTS);
