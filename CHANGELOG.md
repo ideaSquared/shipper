@@ -4,6 +4,14 @@ All notable changes are listed here, following [Keep a Changelog](https://keepac
 and [Semantic Versioning](https://semver.org/). Every PR adds an entry and bumps `version` in
 `package.json`; merging it tags `vX.Y.Z` and publishes the GitHub Release. `v1` is moved by hand.
 
+## [1.5.0] - 2026-12-28
+
+### Changed
+
+- `deploy.yml`, `gate.yml` and `report.yml` run the scripts of the commit in the caller's `uses:` line, so callers no
+  longer pass `shipper-ref`, and a Dependabot bump of `uses:` is the whole change. `shipper-ref` is optional and still
+  used when it is passed; the job log warns when it is not the commit in `uses:`. Its default was `v1`.
+
 ## [1.4.1] - 2026-12-27
 
 ### Fixed
