@@ -1,0 +1,18 @@
+name: Probe run
+on:
+  push:
+    branches: [claude/awesome-wozniak-hxl9j6]
+permissions:
+  contents: read
+jobs:
+  by-sha:
+    uses: ideaSquared/shipper/.github/workflows/probe.yml@b5e984b52ed6d29d3d0536ff6ab57bd5c00c7679
+    with: { expected: b5e984b52ed6d29d3d0536ff6ab57bd5c00c7679 }
+  by-sha-with-same-ref:
+    uses: ideaSquared/shipper/.github/workflows/probe.yml@b5e984b52ed6d29d3d0536ff6ab57bd5c00c7679
+    with: { expected: b5e984b52ed6d29d3d0536ff6ab57bd5c00c7679, shipper-ref: b5e984b52ed6d29d3d0536ff6ab57bd5c00c7679 }
+  nested:
+    uses: ./.github/workflows/probe-nested.yml
+  local:
+    uses: ./.github/workflows/probe.yml
+    with: { expected: '${{ github.sha }}' }
