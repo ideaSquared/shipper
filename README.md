@@ -242,7 +242,6 @@ jobs:
       environment: ${{ inputs.environment }}
       sha: ${{ inputs.sha }}
       rollback: true
-      shipper-ref: <full-commit-sha> # v1.x
     secrets: inherit
 ```
 
@@ -435,7 +434,6 @@ jobs:
     uses: ideaSquared/shipper/.github/workflows/deploy.yml@<full-commit-sha> # v1.x
     with:
       environment: production
-      shipper-ref: <full-commit-sha> # v1.x
       # version: v1.0.0-beta.3 # named in the Discord message (empty: worked out from releases)
       # wait-minutes: 30 # how long the gate waits for running checks (0: fail at once)
     secrets: inherit
@@ -466,7 +464,7 @@ jobs:
   gate:
     permissions: { contents: read, checks: read, deployments: read }
     uses: ideaSquared/shipper/.github/workflows/gate.yml@<full-commit-sha> # v1.x
-    with: { environment: staging, shipper-ref: <full-commit-sha> }
+    with: { environment: staging }
     secrets: inherit
   deploy:
     needs: gate
@@ -479,7 +477,6 @@ jobs:
     uses: ideaSquared/shipper/.github/workflows/report.yml@<full-commit-sha> # v1.x
     with:
       environment: staging
-      shipper-ref: <full-commit-sha>
       outcome: ${{ needs.deploy.result }}
       components: ${{ needs.deploy.outputs.components }} # optional: what was deployed, one entry each
     secrets: inherit
@@ -511,19 +508,26 @@ jobs:
 ## Versions
 
 Product repos pin shipper to an exact commit SHA, never to a tag or branch: the workflow runs with the
-Cloudflare token, so a moving ref would let any change to shipper reach production unreviewed. Pin both
-the `uses:` line and `shipper-ref` to the same full SHA (the input's default is `v1`, kept for callers
-that still use `@v1`, so a SHA-pinned caller must pass it), with a comment naming the version:
+Cloudflare token, so a moving ref would let any change to shipper reach production unreviewed. Pin the
+`uses:` line to a full SHA, with a comment naming the version:
 
 ```yaml
 uses: ideaSquared/shipper/.github/workflows/deploy.yml@<full-commit-sha> # v1.x
-with:
-  shipper-ref: <full-commit-sha> # v1.x
 ```
 
-To bump, change both SHAs to the new release's commit. Dependabot for GitHub Actions (`package-ecosystem:
-github-actions`) updates the `uses:` pin and its version comment for you; it does not know about
-`shipper-ref`, so change that to match in the same PR.
+That is the only pin from v1.5.0 on: the workflow runs the scripts of the commit it came from, which it reads from
+GitHub's [`job.workflow_sha`](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#job-context).
+If GitHub does not give that commit, the job stops with an error before it runs any shipper code. To bump, change the
+SHA to the new release's commit. Dependabot for GitHub Actions (`package-ecosystem: github-actions`) does that, with
+the version comment, so its PR is the whole change.
+
+`shipper-ref` is the old second pin. It is optional and is there only until every caller has moved:
+
+- A caller that still passes `shipper-ref` gets the scripts of that ref, as before. If it is not the commit in the
+  `uses:` line, the job log warns. Dependabot does not know about `shipper-ref`, so change it by hand to match.
+- A caller pinned to v1.4.1 or older must keep passing it: those versions run the scripts of `v1` without it.
+- To move a caller, pin `uses:` to v1.5.0 or newer and, in the same PR, remove `shipper-ref` from every shipper call and
+  the "shipper pins match" check from its `ci.yml`.
 
 Releases are SemVer. Every PR bumps `version` in `package.json` (1.x.y while `v1` is the line) and adds a
 `CHANGELOG.md` entry. Once CI passes on main, the Release workflow tags that version as an annotated `vX.Y.Z` and
@@ -544,10 +548,11 @@ A breaking change to `ship.yaml` or the workflow inputs gets a new `v2` tag inst
    the Move v1 run refuses to move `v1` over it.
 2. The Release workflow tags `vX.Y.Z` and publishes the GitHub Release once CI passes. Re-running it after a
    failure reuses the tag. For callers still on `@v1`, run Actions > Move v1 > Run workflow.
-3. Product repos: Dependabot's `github-actions` update opens a PR that bumps the `uses:` SHA. The
-   "shipper pins match" check in their `ci.yml` fails until `shipper-ref` is the same SHA. The Dependency
-   sweep (a scheduled task outside this repo) pushes that fix, unless the CHANGELOG lists a breaking change
-   or a new required `ship.yaml` key or input; then it comments what to change by hand. Merge those PRs. A
+3. Product repos: Dependabot's `github-actions` update opens a PR that bumps the `uses:` SHA. In a repo that no longer
+   passes `shipper-ref`, that is the whole change. In a repo that still does, the "shipper pins match" check in its
+   `ci.yml` fails until `shipper-ref` is the same SHA, and the Dependency sweep (a scheduled task outside this
+   repo) pushes that fix. If the CHANGELOG lists a breaking change or a new required `ship.yaml` key or input, the
+   sweep comments what to change by hand instead. Merge those PRs. A
    repo that deploys on merge uses the new shipper from its next merge: `ideasquared-website` (staging,
    then production in the same run), `creatrgrid` (staging; production by hand), `ideasquared-bot`,
    `agent-idea` and `social-publisher` (production). Others, such as `pairflix`, deploy only when someone runs `ship deploy`.

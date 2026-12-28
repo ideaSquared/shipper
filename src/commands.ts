@@ -521,14 +521,13 @@ function missingRollbackWorkflow(workflow: string): string {
     'jobs:',
     '  rollback:',
     '    permissions: { contents: read, checks: read, deployments: write }',
-    '    # Pin shipper to an exact commit SHA (Dependabot for GitHub Actions can bump it), and pass the same',
-    '    # SHA as shipper-ref. Replace the SHA and the version comment with the shipper release you use.',
+    '    # Pin shipper to the exact commit SHA of a release, v1.5.0 or newer (Dependabot for GitHub Actions can',
+    '    # bump it). Replace the SHA and the version comment with the shipper release you use.',
     '    uses: ideaSquared/shipper/.github/workflows/deploy.yml@<full-commit-sha> # v1.x',
     '    with:',
     '      environment: ${{ inputs.environment }}',
     '      sha: ${{ inputs.sha }}',
     '      rollback: true',
-    '      shipper-ref: <full-commit-sha> # v1.x',
     '    secrets: inherit',
   ].join('\n');
 }
