@@ -1,9 +1,0 @@
-name: Probe nested
-on:
-  workflow_call:
-permissions:
-  contents: read
-jobs:
-  nested:
-    uses: ideaSquared/shipper/.github/workflows/probe.yml@b5e984b52ed6d29d3d0536ff6ab57bd5c00c7679
-    with: { expected: b5e984b52ed6d29d3d0536ff6ab57bd5c00c7679 }
