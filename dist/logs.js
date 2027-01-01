@@ -3,8 +3,8 @@
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { join } from 'node:path';
-import { environmentOf } from "./manifest.js";
-import { repoFromRemote } from "./products.js";
+import { environmentOf } from './manifest.js';
+import { repoFromRemote } from './products.js';
 // Tailing needs the component's wrangler config, so the folder has to be a checkout of the product's repo.
 export function assertCheckout(repo, remote, why = "ship logs needs the component's wrangler config") {
     const actual = remote ? repoFromRemote(remote) : undefined;

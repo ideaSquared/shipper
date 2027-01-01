@@ -6,18 +6,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
-import { BOT_URL, BREAK_GLASS_SECRET, breakGlass, createApprovalBot } from "./break-glass.js";
-import { deploy, diff, loadContext, log, pickEnvironment, rollback, status, statusAll } from "./commands.js";
-import { freeze, unfreeze } from "./freeze.js";
-import { doctor } from "./doctor.js";
-import { createGitHubClient } from "./github.js";
-import { assertCheckout, logs, planLogs, spawnTail } from "./logs.js";
-import { parseManifest } from "./manifest.js";
-import { ask, confirm } from "./prompts.js";
-import { GitHubApiError, isAccessError } from "./github.js";
-import { accessHint, RATE_LIMIT_HINT, activeProducts, assertShippable, ownerFromCodeowners, parseTarget, productForRepo, PRODUCTS, repoFromRemote, resolveRepo, } from "./products.js";
-import { run as runCommand } from "./run.js";
-import { terminalStyle } from "./style.js";
+import { BOT_URL, BREAK_GLASS_SECRET, breakGlass, createApprovalBot } from './break-glass.js';
+import { deploy, diff, loadContext, log, pickEnvironment, rollback, status, statusAll } from './commands.js';
+import { freeze, unfreeze } from './freeze.js';
+import { doctor } from './doctor.js';
+import { createGitHubClient } from './github.js';
+import { assertCheckout, logs, planLogs, spawnTail } from './logs.js';
+import { parseManifest } from './manifest.js';
+import { ask, confirm } from './prompts.js';
+import { GitHubApiError, isAccessError } from './github.js';
+import { accessHint, RATE_LIMIT_HINT, activeProducts, assertShippable, ownerFromCodeowners, parseTarget, productForRepo, PRODUCTS, repoFromRemote, resolveRepo, } from './products.js';
+import { run as runCommand } from './run.js';
+import { terminalStyle } from './style.js';
 const HELP = `🚢 ship: deploy ideaSquared products
 
   ship status [product]              what is live in each environment (no product: every product)

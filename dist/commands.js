@@ -1,14 +1,14 @@
 // What `ship status | diff | log | deploy` do. The CLI wires in GitHub, the terminal and the clock.
-import { liveBreakGlass } from "./break-glass.js";
-import { describeFreeze, freezeFailure, readFreeze } from "./freeze.js";
-import { checkProblems, checkState, evaluateGate } from "./gate.js";
-import { GitHubApiError, isAccessError } from "./github.js";
-import { pendingMigrations } from "./migrations.js";
-import { parseManifest } from "./manifest.js";
-import { accessHint, RATE_LIMIT_HINT } from "./products.js";
-import { formatDuration, onlyWaiting, waitingFor } from "./queue.js";
-import { plain } from "./style.js";
-export { formatDuration } from "./queue.js";
+import { liveBreakGlass } from './break-glass.js';
+import { describeFreeze, freezeFailure, readFreeze } from './freeze.js';
+import { checkProblems, checkState, evaluateGate } from './gate.js';
+import { GitHubApiError, isAccessError } from './github.js';
+import { pendingMigrations } from './migrations.js';
+import { parseManifest } from './manifest.js';
+import { accessHint, RATE_LIMIT_HINT } from './products.js';
+import { formatDuration, onlyWaiting, waitingFor } from './queue.js';
+import { plain } from './style.js';
+export { formatDuration } from './queue.js';
 export const DEFAULT_ROLLBACK_WORKFLOW = 'ship-rollback.yml';
 const short = (sha) => sha.slice(0, 7);
 // The environment real users are on. Changing it takes a second, typed confirmation.

@@ -1,5 +1,5 @@
-import { freezeFailure } from "./freeze.js";
-import { environmentOf } from "./manifest.js";
+import { freezeFailure } from './freeze.js';
+import { environmentOf } from './manifest.js';
 // A commit older than what is live would undo newer work, e.g. when an old CI run is re-run.
 export function staleFailure(sha, environment, live, product) {
     if (!live)
