@@ -1,6 +1,6 @@
 // Runs a deploy command, streaming its output to the terminal or job log and also returning it.
 import { spawn } from 'node:child_process';
-import { childEnv } from "./cloudflare.js";
+import { childEnv } from './cloudflare.js';
 // On Windows pnpm is usually a .cmd shim, which spawn can't start, so go through bash (Git for Windows),
 // which a component's `build` needs anyway. Arguments are passed as they are, never put into the script.
 export function commandFor(platform, command, args) {

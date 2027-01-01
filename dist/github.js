@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { describeVersion, newestVersions } from "./version.js";
+import { describeVersion, newestVersions } from './version.js';
 // A GitHub API call that did not succeed, with its HTTP status so callers can explain 403s and 404s.
 export class GitHubApiError extends Error {
     status;

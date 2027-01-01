@@ -1,11 +1,11 @@
 // What `ship doctor` does: checks a product's deploy setup before anyone deploys, so a setup
 // mistake is found by a command rather than by a failed deploy. Read-only: GitHub's REST API plus
 // plain HTTPS to the health URLs. Output is CLI output for people, so it uses the terminal.
-import { DEFAULT_ROLLBACK_WORKFLOW } from "./commands.js";
-import { isAccessError } from "./github.js";
-import { healthFor, parseManifest } from "./manifest.js";
-import { ownerFromCodeowners } from "./products.js";
-import { plain } from "./style.js";
+import { DEFAULT_ROLLBACK_WORKFLOW } from './commands.js';
+import { isAccessError } from './github.js';
+import { healthFor, parseManifest } from './manifest.js';
+import { ownerFromCodeowners } from './products.js';
+import { plain } from './style.js';
 const ICONS = { pass: '✅', warn: '⚠️ ', fail: '❌' };
 const CODEOWNERS_PATHS = ['.github/CODEOWNERS', 'CODEOWNERS', 'docs/CODEOWNERS'];
 const PRODUCTION = 'production';

@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { environmentOf, healthFor } from "./manifest.js";
+import { environmentOf, healthFor } from './manifest.js';
 // Variables only talking to the Discord bot needs. Builds and wrangler never see them, so a product's build
 // script or one of its dependencies cannot read the report secret.
 const REPORT_ONLY_VARS = ['SHIP_NOTIFY_SECRET', 'SHIP_NOTIFY_URL', 'SHIP_BREAK_GLASS_SECRET'];

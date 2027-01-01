@@ -4,6 +4,13 @@ All notable changes are listed here, following [Keep a Changelog](https://keepac
 and [Semantic Versioning](https://semver.org/). Every PR adds an entry and bumps `version` in
 `package.json`; merging it tags `vX.Y.Z` and publishes the GitHub Release. `v1` is moved by hand.
 
+## [1.5.3] - 2027-01-01
+
+### Changed
+
+- Bump the development dependency `typescript` to 7.1.2. `dist/` is rebuilt with it: only the quote style of import
+  paths changes.
+
 ## [1.5.2] - 2027-01-01
 
 ### Changed
