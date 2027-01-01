@@ -4,6 +4,13 @@ All notable changes are listed here, following [Keep a Changelog](https://keepac
 and [Semantic Versioning](https://semver.org/). Every PR adds an entry and bumps `version` in
 `package.json`; merging it tags `vX.Y.Z` and publishes the GitHub Release. `v1` is moved by hand.
 
+## [1.5.2] - 2027-01-01
+
+### Changed
+
+- Linting moves from ESLint and typescript-eslint to Oxlint, with the same rules. typescript-eslint does not support
+  TypeScript 7.
+
 ## [1.5.1] - 2026-12-31
 
 ### Changed
