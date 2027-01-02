@@ -916,9 +916,10 @@ describe('rollback', () => {
     const error = await rollback(ctx, undefined, options()).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(Error);
     expect(String(error)).toContain('This repo has no .github/workflows/ship-rollback.yml to roll back with');
-    expect(String(error)).toContain('      rollback: true');
-    expect(String(error)).toContain('deploy.yml@<full-commit-sha> # v1.x');
-    expect(String(error)).not.toContain('shipper-ref');
+    expect(String(error)).toContain(
+      '    with:\n      environment: ${{ inputs.environment }}\n      sha: ${{ inputs.sha }}\n      rollback: true\n    secrets: inherit',
+    );
+    expect(String(error)).toContain('deploy.yml@<full-commit-sha> # v2.x');
     expect(String(error)).not.toContain('deploy.yml@v1');
   });
 });

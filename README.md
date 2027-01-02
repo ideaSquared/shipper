@@ -237,7 +237,7 @@ on:
 jobs:
   rollback:
     permissions: { contents: read, checks: read, deployments: write }
-    uses: ideaSquared/shipper/.github/workflows/deploy.yml@<full-commit-sha> # v1.x
+    uses: ideaSquared/shipper/.github/workflows/deploy.yml@<full-commit-sha> # v2.x
     with:
       environment: ${{ inputs.environment }}
       sha: ${{ inputs.sha }}
@@ -431,7 +431,7 @@ jobs:
       contents: read
       checks: read
       deployments: write # shipper creates the GitHub Deployment
-    uses: ideaSquared/shipper/.github/workflows/deploy.yml@<full-commit-sha> # v1.x
+    uses: ideaSquared/shipper/.github/workflows/deploy.yml@<full-commit-sha> # v2.x
     with:
       environment: production
       # version: v1.0.0-beta.3 # named in the Discord message (empty: worked out from releases)
@@ -463,7 +463,7 @@ components:
 jobs:
   gate:
     permissions: { contents: read, checks: read, deployments: read }
-    uses: ideaSquared/shipper/.github/workflows/gate.yml@<full-commit-sha> # v1.x
+    uses: ideaSquared/shipper/.github/workflows/gate.yml@<full-commit-sha> # v2.x
     with: { environment: staging }
     secrets: inherit
   deploy:
@@ -474,7 +474,7 @@ jobs:
   report:
     needs: [gate, deploy]
     if: always() && needs.gate.result == 'success'
-    uses: ideaSquared/shipper/.github/workflows/report.yml@<full-commit-sha> # v1.x
+    uses: ideaSquared/shipper/.github/workflows/report.yml@<full-commit-sha> # v2.x
     with:
       environment: staging
       outcome: ${{ needs.deploy.result }}
@@ -512,47 +512,42 @@ Cloudflare token, so a moving ref would let any change to shipper reach producti
 `uses:` line to a full SHA, with a comment naming the version:
 
 ```yaml
-uses: ideaSquared/shipper/.github/workflows/deploy.yml@<full-commit-sha> # v1.x
+uses: ideaSquared/shipper/.github/workflows/deploy.yml@<full-commit-sha> # v2.x
 ```
 
-That is the only pin from v1.5.0 on: the workflow runs the scripts of the commit it came from, which it reads from
+That is the only pin: the workflow runs the scripts of the commit it came from, which it reads from
 GitHub's [`job.workflow_sha`](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#job-context).
-If GitHub does not give that commit, the job stops with an error before it runs any shipper code. To bump, change the
-SHA to the new release's commit. Dependabot for GitHub Actions (`package-ecosystem: github-actions`) does that, with
-the version comment, so its PR is the whole change.
+If GitHub does not give that commit, the job stops with an error before it runs any shipper code. Check that the `uses:`
+line names `ideaSquared/shipper`, then re-run the failed jobs.
 
-`shipper-ref` is the old second pin. It is optional and is there only until every caller has moved:
+To bump, change the SHA to the new release's commit. Dependabot for GitHub Actions (`package-ecosystem: github-actions`)
+does that, with the version comment. A minor or patch release comes in the repo's grouped actions PR, and the bump is the
+whole change. A major release comes as its own PR: read its `CHANGELOG.md` entry before you merge it.
 
-- A caller that still passes `shipper-ref` gets the scripts of that ref, as before. If it is not the commit in the
-  `uses:` line, the job log warns. Dependabot does not know about `shipper-ref`, so change it by hand to match.
-- A caller pinned to v1.4.1 or older must keep passing it: those versions run the scripts of `v1` without it.
-- To move a caller, pin `uses:` to v1.5.0 or newer and, in the same PR, remove `shipper-ref` from every shipper call and
-  the "shipper pins match" check from its `ci.yml`.
-
-Releases are SemVer. Every PR bumps `version` in `package.json` (1.x.y while `v1` is the line) and adds a
+Releases are SemVer. Every PR bumps `version` in `package.json` and adds a
 `CHANGELOG.md` entry. Once CI passes on main, the Release workflow tags that version as an annotated `vX.Y.Z` and
 publishes a GitHub Release with generated notes. A version that is already released is left alone.
 
-Callers that still use `@v1` keep working, but they take whatever `v1` points at. `v1` moves only by hand:
-Actions > Move v1 > Run workflow (optionally a full commit SHA; empty means the head of `main`). The job runs in the
+The `v1` tag is for a caller that uses `@v1` instead of a SHA; no product repo does. It stays on the 1.x line and moves
+only by hand: Actions > Move v1 > Run workflow, with the full commit SHA of a released 1.x.y version. Left empty, the SHA
+is the head of `main`, which the run refuses because `main` is past 1.x. The job runs in the
 `release` GitHub Environment; it waits for approval only if that environment has required reviewers. The run
 refuses a commit that is not on `main`, has not been released, or whose CI `test` job has not passed.
 
-A breaking change to `ship.yaml` or the workflow inputs gets a new `v2` tag instead. Mark it in the commit
-(`feat!: …` or a `BREAKING CHANGE:` footer): the Move v1 run refuses to move `v1` over it; create `v2` by hand.
+A breaking change to `ship.yaml` or the workflow inputs is a new major version. Mark it in the commit (`feat!: …` or a
+`BREAKING CHANGE:` footer). The Release workflow tags it `vX.0.0` like any other version. There is no moving `v2` tag:
+product repos pin a SHA.
 
 ### Releasing a new shipper version
 
 1. Merge the change PR with `version` bumped in `package.json` and an entry in `CHANGELOG.md`. A
-   breaking change (`feat!:` or a `BREAKING CHANGE:` footer) is a new major: create `v2` by hand, because
-   the Move v1 run refuses to move `v1` over it.
+   breaking change (`feat!:` or a `BREAKING CHANGE:` footer) is a new major version.
 2. The Release workflow tags `vX.Y.Z` and publishes the GitHub Release once CI passes. Re-running it after a
-   failure reuses the tag. For callers still on `@v1`, run Actions > Move v1 > Run workflow.
-3. Product repos: Dependabot's `github-actions` update opens a PR that bumps the `uses:` SHA. In a repo that no longer
-   passes `shipper-ref`, that is the whole change. In a repo that still does, the "shipper pins match" check in its
-   `ci.yml` fails until `shipper-ref` is the same SHA, and the Dependency sweep (a scheduled task outside this
-   repo) pushes that fix. If the CHANGELOG lists a breaking change or a new required `ship.yaml` key or input, the
-   sweep comments what to change by hand instead. Merge those PRs. A
+   failure reuses the tag.
+3. Product repos: Dependabot's `github-actions` update opens a PR that bumps the `uses:` SHA: the grouped one for a minor or
+   patch release, its own for a major. That is the whole change, unless the CHANGELOG lists a breaking change or a new
+   required `ship.yaml` key or input; then the Dependency sweep (a scheduled task outside this repo) comments what to
+   change by hand. Merge those PRs. A
    repo that deploys on merge uses the new shipper from its next merge: `ideasquared-website` (staging,
    then production in the same run), `creatrgrid` (staging; production by hand), `ideasquared-bot`,
    `agent-idea` and `social-publisher` (production). Others, such as `pairflix`, deploy only when someone runs `ship deploy`.

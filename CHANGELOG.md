@@ -4,6 +4,18 @@ All notable changes are listed here, following [Keep a Changelog](https://keepac
 and [Semantic Versioning](https://semver.org/). Every PR adds an entry and bumps `version` in
 `package.json`; merging it tags `vX.Y.Z` and publishes the GitHub Release. `v1` is moved by hand.
 
+## [2.0.0] - 2027-01-02
+
+### Removed
+
+- **Breaking:** `deploy.yml`, `gate.yml` and `report.yml` no longer take the `shipper-ref` input. GitHub refuses to start
+  a workflow that still passes it, so nothing deploys: remove it in the PR that moves `uses:` to this version. A caller
+  that does not pass it has nothing to change.
+
+### Changed
+
+- When GitHub does not give the shipper commit, the error says to check the `uses:` line and re-run the failed jobs.
+
 ## [1.5.3] - 2027-01-01
 
 ### Changed

@@ -2,7 +2,7 @@
 #
 #   gate:
 #     permissions: { contents: read, checks: read, deployments: read }
-#     uses: ideaSquared/shipper/.github/workflows/gate.yml@<full-commit-sha>  # v1.x
+#     uses: ideaSquared/shipper/.github/workflows/gate.yml@<full-commit-sha>  # v2.x
 #     with: { environment: staging }
 #     secrets: inherit
 #   deploy:
@@ -11,7 +11,7 @@
 #   report:
 #     needs: [gate, deploy]
 #     if: always() && needs.gate.result == 'success'
-#     uses: ideaSquared/shipper/.github/workflows/report.yml@<full-commit-sha>  # v1.x
+#     uses: ideaSquared/shipper/.github/workflows/report.yml@<full-commit-sha>  # v2.x
 #     with: { environment: staging, outcome: '${{ needs.deploy.result }}' }
 #     secrets: inherit
 #
@@ -31,10 +31,6 @@ on:
         description: How long the gate waits when the only blockers are checks still running or a `requires` environment this commit is being deployed to right now. It fails as soon as a check fails, and on timeout. 0 fails at once, as before.
         type: number
         default: 30
-      shipper-ref:
-        description: Not needed. Empty runs the scripts of the commit in your uses line. Still accepted for callers that pass it; another ref than that commit runs with a warning.
-        type: string
-        default: ''
 
 permissions:
   contents: read
@@ -61,26 +57,20 @@ jobs:
       - name: Find the shipper commit to run
         id: shipper
         env:
-          SHIPPER_REF: ${{ inputs.shipper-ref }}
           WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
           WORKFLOW_SHA: ${{ job.workflow_sha }}
         run: |
           if [ "${WORKFLOW_REPOSITORY,,}" = ideasquared/shipper ] && [[ "$WORKFLOW_SHA" =~ ^[0-9a-f]{40}$ ]]; then
             echo "sha=$WORKFLOW_SHA" >> "$GITHUB_OUTPUT"
             echo "This workflow is from shipper commit $WORKFLOW_SHA."
-            if [ -n "$SHIPPER_REF" ] && [ "$SHIPPER_REF" != "$WORKFLOW_SHA" ]; then
-              echo "::warning::The shipper-ref input is not the commit this workflow is from ($WORKFLOW_SHA). The scripts of shipper-ref run. Remove shipper-ref to run the scripts of that commit."
-            fi
-          elif [ -n "$SHIPPER_REF" ]; then
-            echo "::warning::GitHub did not give the shipper commit this workflow is from (job.workflow_sha). The scripts of shipper-ref run. Keep passing shipper-ref."
           else
-            echo "::error::GitHub did not give the shipper commit this workflow is from (job.workflow_sha and job.workflow_repository), so shipper stopped. Pass shipper-ref with the full commit SHA of your uses: line."
+            echo "::error::GitHub did not give the shipper commit this workflow is from (job.workflow_sha and job.workflow_repository), so shipper stopped. Check that your uses: line names ideaSquared/shipper, then re-run the failed jobs. If it stops again, see https://www.githubstatus.com and open an issue in ideaSquared/shipper."
             exit 1
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ideaSquared/shipper
-          ref: ${{ inputs.shipper-ref || steps.shipper.outputs.sha }}
+          ref: ${{ steps.shipper.outputs.sha }}
           path: shipper
           persist-credentials: false
       # The Node the caller's CI tests: its .nvmrc, or 24 when it has none.
